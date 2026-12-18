@@ -1,0 +1,8 @@
+{
+  "name": "Remix Paisapilot",
+  "description": "PaisaPilot is a private, multilingual AI financial coach for first-time earners in India. Upload a bank or UPI statement PDF to review spending in ₹, treat SIPs as savings, spot subscription and food delivery leaks, plan goals, and chat in English, Hindi, or Marathi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

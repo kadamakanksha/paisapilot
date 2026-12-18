@@ -1,0 +1,45 @@
+{
+  "name": "paisapilot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PaisaPilot — Multilingual AI financial coach for first-time earners in India",
+  "scripts": {
+    "dev": "tsx server.ts",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 3000",
+    "start": "tsx server.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --no-file-parallelism",
+    "check": "npm run typecheck && npm run lint && npm run test"
+  },
+  "dependencies": {
+    "@fontsource/inter-tight": "5.1.0",
+    "@fontsource/jetbrains-mono": "5.1.0",
+    "@google/genai": "^2.4.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "gsap": "3.12.5",
+    "lucide-react": "^1.94.0",
+    "pixi.js": "8.6.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "tsx": "4.19.2",
+    "vite": "6.0.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.17.0",
+    "@playwright/test": "1.49.1",
+    "@types/node": "22.10.2",
+    "eslint": "9.17.0",
+    "playwright": "1.49.1",
+    "prettier": "3.4.2",
+    "typescript": "5.7.2",
+    "typescript-eslint": "8.18.1",
+    "vitest": "2.1.8"
+  }
+}

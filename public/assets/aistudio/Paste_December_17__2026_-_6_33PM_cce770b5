@@ -1,0 +1,598 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PaisaPilot — Money Coach Dashboard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#1B6970',
+        'on-primary': '#E9FDFF',
+        'primary-container': '#A8EEF6',
+        'on-primary-container': '#005B62',
+        'secondary': '#4B6366',
+        'on-secondary': '#E9FDFF',
+        'secondary-container': '#CDE7EB',
+        'on-secondary-container': '#3D5659',
+        'tertiary': '#3F6280',
+        'on-tertiary': '#F6F9FF',
+        'tertiary-container': '#B8DBFE',
+        'on-tertiary-container': '#2A4E6A',
+        'error': '#A83836',
+        'on-error': '#FFF7F6',
+        'error-container': '#FA746F',
+        'on-error-container': '#6E0A12',
+        'warning': '#9B4500',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFDBCA',
+        'on-warning-container': '#331200',
+        'background': '#F6FAFA',
+        'on-background': '#2A3435',
+        'surface': '#F6FAFA',
+        'surface-dim': '#D1DCDD',
+        'surface-bright': '#F6FAFA',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#EEF5F5',
+        'surface-container': '#E7EFF0',
+        'surface-container-high': '#E1EAEB',
+        'surface-container-highest': '#DAE4E6',
+        'on-surface': '#2A3435',
+        'surface-variant': '#DAE4E6',
+        'on-surface-variant': '#566162',
+        'outline': '#727D7E',
+        'outline-variant': '#A9B4B5',
+        'inverse-surface': '#0A0F10',
+        'inverse-on-surface': '#999E9E',
+        'inverse-primary': '#ABF1F9',
+        'shadow': '#000000',
+        'scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans"', 'sans-serif'],
+        'headline': ['"Noto Sans"', 'sans-serif'],
+        'title': ['"Noto Sans"', 'sans-serif'],
+        'body': ['"Noto Sans"', 'sans-serif'],
+        'label': ['"Noto Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '52px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '42px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '38px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '22px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Devanagari:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    html[lang="hi"] body,
+    html[lang="mr"] body {
+      font-family: "Noto Sans Devanagari", "Noto Sans", sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface font-body antialiased">
+
+  <div class="min-h-[1024px] w-full max-w-[440px] mx-auto bg-surface-container-lowest flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top App Header with Language Switch -->
+    <header class="sticky top-0 z-20 bg-surface-container-lowest border-b border-surface-container px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <div class="w-9 h-9 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">explore</span>
+        </div>
+        <span data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface tracking-tight">PaisaPilot</span>
+      </div>
+
+      <!-- COMPONENT: tabs-horizontal -->
+      <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="shrink-0">
+        <div role="tablist" aria-label="Language" class="inline-flex items-center p-gutter-xs rounded-full bg-surface-container-low border border-outline-variant gap-gutter-xs">
+          <button role="tab" id="tab-en" data-lang="en" aria-selected="true" tabindex="0" class="lang-tab min-h-9 px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span data-design-text-token="label-md" class="font-label text-label-md">EN</span>
+          </button>
+          <button role="tab" id="tab-hi" data-lang="hi" aria-selected="false" tabindex="-1" class="lang-tab min-h-9 px-gutter-md py-gutter-xs rounded-full text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span data-design-text-token="label-md" class="font-label text-label-md">हिन्दी</span>
+          </button>
+          <button role="tab" id="tab-mr" data-lang="mr" aria-selected="false" tabindex="-1" class="lang-tab min-h-9 px-gutter-md py-gutter-xs rounded-full text-on-surface-variant hover:text-on-surface transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span data-design-text-token="label-md" class="font-label text-label-md">मराठी</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Dashboard Content -->
+    <main class="flex-1 px-page-margin pt-gutter-lg pb-28 flex flex-col gap-section">
+
+      <!-- 1. Hero Card: Money Saved & Savings Rate -->
+      <section aria-labelledby="hero-title">
+        <article class="rounded-xl bg-primary text-on-primary p-gutter-xl flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span id="hero-title" data-i18n="heroLabel" data-design-text-token="label-lg" class="font-label text-label-lg text-on-primary">
+              Saved this period
+            </span>
+            <span data-i18n="periodBadge" data-design-text-token="label-md" class="font-label text-label-md px-gutter-md py-gutter-xs rounded-full bg-primary-container text-on-primary-container">
+              Dec 1 – 17
+            </span>
+          </div>
+
+          <div class="flex items-baseline justify-between gap-gutter-md flex-wrap">
+            <h1 data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-on-primary tabular-nums">
+              ₹8,450
+            </h1>
+            <div class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-primary-container text-on-primary-container">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">trending_up</span>
+              <span data-i18n="savingsRate" data-design-text-token="label-lg" class="font-label text-label-lg tabular-nums">24% rate</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="w-full h-2 rounded-full bg-on-primary-container overflow-hidden">
+              <div class="h-full rounded-full bg-primary-container" style="width: 78%;"></div>
+            </div>
+            <p data-i18n="heroHint" data-design-text-token="body-md" class="font-body text-body-md text-on-primary text-pretty">
+              Steady pace — ₹550 away from your 25% goal.
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <!-- 2. Money In, Money Out & Closing Balance -->
+      <section aria-labelledby="cashflow-heading" class="flex flex-col gap-gutter-md">
+        <h2 id="cashflow-heading" data-i18n="cashflowHeading" data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">
+          Your money flow
+        </h2>
+
+        <div class="grid grid-cols-2 gap-gutter-md items-stretch">
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-lg bg-surface-container-low p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <header class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">south_west</span>
+              <h3 data-i18n="moneyInLabel" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-variant">Money in</h3>
+            </header>
+            <div>
+              <p data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tabular-nums">₹35,000</p>
+            </div>
+          </article>
+
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-lg bg-surface-container-low p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <header class="flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">north_east</span>
+              <h3 data-i18n="moneyOutLabel" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-variant">Money out</h3>
+            </header>
+            <div>
+              <p data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tabular-nums">₹26,550</p>
+            </div>
+          </article>
+
+          <!-- Closing Balance (Full width) -->
+          <article class="col-span-2 rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 data-i18n="closingLabel" data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Closing balance</h3>
+              <p data-i18n="closingSub" data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Bank &amp; UPI combined</p>
+            </div>
+            <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-primary tabular-nums shrink-0">₹18,920</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- 3. Spending by Category Bar List -->
+      <section aria-labelledby="spending-heading" class="flex flex-col gap-gutter-md">
+        <div class="flex items-baseline justify-between gap-gutter-sm">
+          <h2 id="spending-heading" data-i18n="spendingHeading" data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">
+            Spending by category
+          </h2>
+          <span data-i18n="spendingTotal" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant tabular-nums">
+            ₹26,550 total
+          </span>
+        </div>
+
+        <ul class="rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-lg flex flex-col gap-gutter-lg">
+          <!-- Category 1: Rent & PG -->
+          <li class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">home</span>
+                <span data-i18n="catRent" data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface">Rent &amp; PG</span>
+              </div>
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface tabular-nums shrink-0">₹11,000</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden">
+              <div class="h-full rounded-full bg-primary" style="width: 41%;"></div>
+            </div>
+          </li>
+
+          <!-- Category 2: Food & chai (Amber Warning ONLY here) -->
+          <li class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-[20px] text-warning shrink-0" aria-hidden="true">warning</span>
+                <span data-i18n="catFood" data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface">Food &amp; chai</span>
+              </div>
+              <span data-design-text-token="title-md" class="font-title text-title-md text-warning tabular-nums shrink-0">₹6,850</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden">
+              <div class="h-full rounded-full bg-warning" style="width: 26%;"></div>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs">
+              <span data-i18n="foodWarning" data-design-text-token="label-md" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-warning-container text-on-warning-container font-label text-label-md">
+                ₹850 over ₹6,000 limit
+              </span>
+            </div>
+          </li>
+
+          <!-- Category 3: Commute & metro -->
+          <li class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">directions_subway</span>
+                <span data-i18n="catCommute" data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface">Commute &amp; metro</span>
+              </div>
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface tabular-nums shrink-0">₹3,400</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden">
+              <div class="h-full rounded-full bg-primary" style="width: 13%;"></div>
+            </div>
+          </li>
+
+          <!-- Category 4: Bills & recharge -->
+          <li class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">receipt_long</span>
+                <span data-i18n="catBills" data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface">Bills &amp; recharge</span>
+              </div>
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface tabular-nums shrink-0">₹2,900</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden">
+              <div class="h-full rounded-full bg-primary" style="width: 11%;"></div>
+            </div>
+          </li>
+
+          <!-- Category 5: Outings & shopping -->
+          <li class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">shopping_bag</span>
+                <span data-i18n="catOutings" data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface">Outings &amp; shopping</span>
+              </div>
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface tabular-nums shrink-0">₹2,400</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden">
+              <div class="h-full rounded-full bg-primary" style="width: 9%;"></div>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <!-- 4. Top 3 Ways to Save -->
+      <section aria-labelledby="save-heading" class="flex flex-col gap-gutter-md">
+        <div class="flex items-baseline justify-between gap-gutter-sm">
+          <h2 id="save-heading" data-i18n="saveHeading" data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">
+            Top 3 ways to save
+          </h2>
+          <span data-i18n="savePotential" data-design-text-token="label-md" class="font-label text-label-md text-primary tabular-nums">
+            +₹2,549 / mo
+          </span>
+        </div>
+
+        <!-- COMPONENT: list-two-line -->
+        <ul data-component-id="list-two-line" data-component-type="list" data-component-variant="two-line" class="flex flex-col gap-gutter-md">
+          <li class="rounded-lg bg-surface-container-low p-gutter-lg flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-i18n="tip1Title" data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Cook dinner 2x a week</span>
+              <span data-i18n="tip1Amt" data-design-text-token="label-lg" class="font-label text-label-lg text-primary tabular-nums shrink-0">+₹1,600</span>
+            </div>
+            <span data-i18n="tip1Desc" data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">Swap two weekday delivery orders for simple home meals.</span>
+          </li>
+
+          <li class="rounded-lg bg-surface-container-low p-gutter-lg flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-i18n="tip2Title" data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Pause 2 unused OTT apps</span>
+              <span data-i18n="tip2Amt" data-design-text-token="label-lg" class="font-label text-label-lg text-primary tabular-nums shrink-0">+₹499</span>
+            </div>
+            <span data-i18n="tip2Desc" data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">Neither app was opened in the last 30 days.</span>
+          </li>
+
+          <li class="rounded-lg bg-surface-container-low p-gutter-lg flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-i18n="tip3Title" data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Switch to monthly metro pass</span>
+              <span data-i18n="tip3Amt" data-design-text-token="label-lg" class="font-label text-label-lg text-primary tabular-nums shrink-0">+₹450</span>
+            </div>
+            <span data-i18n="tip3Desc" data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">Saves ₹22 per workday compared to single UPI tickets.</span>
+          </li>
+        </ul>
+      </section>
+
+    </main>
+
+    <!-- Sticky Bottom Bar: Large "Ask coach" Button -->
+    <footer class="sticky bottom-0 z-20 bg-surface-container-lowest border-t border-surface-container px-page-margin py-gutter-md">
+      <!-- COMPONENT: button-with-icon -->
+      <button id="ask-coach-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-14 px-gutter-xl py-gutter-md rounded-full bg-primary text-on-primary font-label hover:opacity-90 active:scale-[0.98] transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">forum</span>
+        <span data-i18n="askCoach" data-design-text-token="title-md" class="font-title text-title-md">Ask coach</span>
+      </button>
+    </footer>
+
+  </div>
+
+  <!-- Interactive Coach Sheet (hidden by default) -->
+  <div id="coach-sheet" hidden class="fixed inset-0 z-30 flex items-end justify-center bg-scrim/40">
+    <div role="dialog" aria-modal="true" aria-labelledby="coach-sheet-title" class="w-full max-w-[440px] rounded-t-xl bg-surface-container-lowest p-gutter-xl flex flex-col gap-gutter-lg border-t border-outline-variant">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-9 h-9 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">support_agent</span>
+          </div>
+          <h3 id="coach-sheet-title" data-i18n="coachTitle" data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">PaisaPilot Coach</h3>
+        </div>
+        <!-- COMPONENT: button-icon -->
+        <button id="close-coach-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Close coach" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface-container-low text-on-surface hover:bg-surface-container transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="rounded-lg bg-surface-container-low p-gutter-lg">
+        <p id="coach-reply" data-i18n="coachWelcome" data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface text-pretty">
+          Hi! Your savings rate is 24% this month. Want help trimming your ₹6,850 food &amp; chai spend?
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <button type="button" data-prompt="food" class="coach-prompt-btn text-left rounded-lg border border-outline-variant px-gutter-lg py-gutter-md hover:bg-surface-container-low transition-colors duration-state-change">
+          <span data-i18n="promptFood" data-design-text-token="label-lg" class="font-label text-label-lg text-primary">How do I stay under ₹6,000 on food?</span>
+        </button>
+        <button type="button" data-prompt="rate" class="coach-prompt-btn text-left rounded-lg border border-outline-variant px-gutter-lg py-gutter-md hover:bg-surface-container-low transition-colors duration-state-change">
+          <span data-i18n="promptRate" data-design-text-token="label-lg" class="font-label text-label-lg text-primary">Is a 24% savings rate good for my first job?</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const translations = {
+        en: {
+          heroLabel: "Saved this period",
+          periodBadge: "Dec 1 – 17",
+          savingsRate: "24% rate",
+          heroHint: "Steady pace — ₹550 away from your 25% goal.",
+          cashflowHeading: "Your money flow",
+          moneyInLabel: "Money in",
+          moneyOutLabel: "Money out",
+          closingLabel: "Closing balance",
+          closingSub: "Bank & UPI combined",
+          spendingHeading: "Spending by category",
+          spendingTotal: "₹26,550 total",
+          catRent: "Rent & PG",
+          catFood: "Food & chai",
+          foodWarning: "₹850 over ₹6,000 limit",
+          catCommute: "Commute & metro",
+          catBills: "Bills & recharge",
+          catOutings: "Outings & shopping",
+          saveHeading: "Top 3 ways to save",
+          savePotential: "+₹2,549 / mo",
+          tip1Title: "Cook dinner 2x a week",
+          tip1Amt: "+₹1,600",
+          tip1Desc: "Swap two weekday delivery orders for simple home meals.",
+          tip2Title: "Pause 2 unused OTT apps",
+          tip2Amt: "+₹499",
+          tip2Desc: "Neither app was opened in the last 30 days.",
+          tip3Title: "Switch to monthly metro pass",
+          tip3Amt: "+₹450",
+          tip3Desc: "Saves ₹22 per workday compared to single UPI tickets.",
+          askCoach: "Ask coach",
+          coachTitle: "PaisaPilot Coach",
+          coachWelcome: "Hi! Your savings rate is 24% this month. Want help trimming your ₹6,850 food & chai spend?",
+          promptFood: "How do I stay under ₹6,000 on food?",
+          promptRate: "Is a 24% savings rate good for my first job?",
+          replyFood: "Try a ₹1,500 weekly UPI envelope for food & chai, and cook at home twice a week to save ₹1,600.",
+          replyRate: "Yes! Saving 20%+ on your first salary is strong. Keep building a 3-month emergency cushion first."
+        },
+        hi: {
+          heroLabel: "इस अवधि में बचत",
+          periodBadge: "1 – 17 दिसम्बर",
+          savingsRate: "24% दर",
+          heroHint: "बढ़िया रफ़्तार — 25% लक्ष्य से बस ₹550 दूर।",
+          cashflowHeading: "पैसों का हिसाब",
+          moneyInLabel: "कुल आमदनी",
+          moneyOutLabel: "कुल खर्च",
+          closingLabel: "बचा हुआ बैलेंस",
+          closingSub: "बैंक और UPI मिलाकर",
+          spendingHeading: "श्रेणी के अनुसार खर्च",
+          spendingTotal: "कुल ₹26,550",
+          catRent: "किराया और PG",
+          catFood: "खाना और चाय",
+          foodWarning: "₹6,000 की सीमा से ₹850 ज़्यादा",
+          catCommute: "आना-जाना और मेट्रो",
+          catBills: "बिल और रिचार्ज",
+          catOutings: "घूमना और शॉपिंग",
+          saveHeading: "बचत के 3 आसान तरीके",
+          savePotential: "+₹2,549 / माह",
+          tip1Title: "हफ़्ते में 2 दिन घर का खाना",
+          tip1Amt: "+₹1,600",
+          tip1Desc: "दो बार बाहर से मँगवाने की जगह घर पर सादा खाना बनाएँ।",
+          tip2Title: "2 बेकार OTT ऐप रोकें",
+          tip2Amt: "+₹499",
+          tip2Desc: "पिछले 30 दिनों में दोनों ऐप एक बार भी नहीं खुले।",
+          tip3Title: "महीने का मेट्रो पास लें",
+          tip3Amt: "+₹450",
+          tip3Desc: "रोज़ UPI टिकट लेने से ₹22 प्रतिदिन की बचत होती है।",
+          askCoach: "कोच से पूछें",
+          coachTitle: "PaisaPilot कोच",
+          coachWelcome: "नमस्ते! इस महीने आपकी बचत दर 24% है। क्या ₹6,850 के खाने के खर्च को कम करने में मदद चाहिए?",
+          promptFood: "खाने का खर्च ₹6,000 के अंदर कैसे रखूँ?",
+          promptRate: "पहली नौकरी में 24% बचत दर कैसी है?",
+          replyFood: "खाने और चाय के लिए ₹1,500 प्रति सप्ताह की सीमा तय करें और हफ़्ते में दो बार घर पर खाना बनाएँ।",
+          replyRate: "बहुत बढ़िया! पहली सैलरी से 20%+ बचाना मज़बूत शुरुआत है। पहले 3 महीने का इमरजेंसी फंड बनाएँ।"
+        },
+        mr: {
+          heroLabel: "या कालावधीतील बचत",
+          periodBadge: "1 – 17 डिसेंबर",
+          savingsRate: "24% दर",
+          heroHint: "छान वेग — तुमच्या 25% ध्येयापासून फक्त ₹550 दूर.",
+          cashflowHeading: "पैशांचा ओघ",
+          moneyInLabel: "आलेले पैसे",
+          moneyOutLabel: "खर्च झालेले पैसे",
+          closingLabel: "शिल्लक रक्कम",
+          closingSub: "बँक आणि UPI मिळून",
+          spendingHeading: "वर्गवारीनुसार खर्च",
+          spendingTotal: "एकूण ₹26,550",
+          catRent: "भाडे आणि PG",
+          catFood: "जेवण आणि चहा",
+          foodWarning: "₹6,000 मर्यादेपेक्षा ₹850 जास्त",
+          catCommute: "प्रवास आणि मेट्रो",
+          catBills: "बिले आणि रिचार्ज",
+          catOutings: "फिरणे आणि खरेदी",
+          saveHeading: "बचतीचे 3 सोपे मार्ग",
+          savePotential: "+₹2,549 / महिना",
+          tip1Title: "आठवड्यातून 2 दिवस घरी जेवण",
+          tip1Amt: "+₹1,600",
+          tip1Desc: "दोन वेळा ऑनलाइन ऑर्डरऐवजी घरी साधे जेवण बनवा.",
+          tip2Title: "2 न वापरलेले OTT अ‍ॅप थांबवा",
+          tip2Amt: "+₹499",
+          tip2Desc: "गेल्या 30 दिवसांत हे दोन्ही अ‍ॅप उघडले गेले नाहीत.",
+          tip3Title: "मासिक मेट्रो पास घ्या",
+          tip3Amt: "+₹450",
+          tip3Desc: "रोजच्या UPI तिकिटापेक्षा दररोज ₹22 वाचतात.",
+          askCoach: "कोचला विचारा",
+          coachTitle: "PaisaPilot कोच",
+          coachWelcome: "नमस्कार! या महिन्यात तुमचा बचत दर 24% आहे. ₹6,850 च्या जेवण खर्चावर नियंत्रण ठेवण्यास मदत हवी का?",
+          promptFood: "जेवणाचा खर्च ₹6,000 च्या आत कसा ठेवू?",
+          promptRate: "पहिल्या नोकरीत 24% बचत दर चांगला आहे का?",
+          replyFood: "जेवण आणि चहासाठी आठवड्याला ₹1,500 मर्यादा ठेवा आणि आठवड्यातून दोनदा घरी स्वयंपाक करा.",
+          replyRate: "हो, नक्कीच! पहिल्या पगारातून 20%+ बचत करणे उत्तम सुरुवात आहे. आधी 3 महिन्यांचा आणीबाणी निधी तयार करा."
+        }
+      };
+
+      let currentLang = "en";
+      const tabs = document.querySelectorAll(".lang-tab");
+      const i18nNodes = document.querySelectorAll("[data-i18n]");
+      const coachSheet = document.getElementById("coach-sheet");
+      const askCoachBtn = document.getElementById("ask-coach-btn");
+      const closeCoachBtn = document.getElementById("close-coach-btn");
+      const coachReply = document.getElementById("coach-reply");
+      const promptBtns = document.querySelectorAll(".coach-prompt-btn");
+
+      function applyLanguage(lang) {
+        currentLang = lang;
+        document.documentElement.setAttribute("lang", lang);
+        const dict = translations[lang] || translations.en;
+
+        i18nNodes.forEach(function (el) {
+          const key = el.getAttribute("data-i18n");
+          if (dict[key]) {
+            el.textContent = dict[key];
+          }
+        });
+
+        tabs.forEach(function (tab) {
+          const isSelected = tab.getAttribute("data-lang") === lang;
+          tab.setAttribute("aria-selected", isSelected ? "true" : "false");
+          tab.setAttribute("tabindex", isSelected ? "0" : "-1");
+          if (isSelected) {
+            tab.classList.add("bg-primary", "text-on-primary");
+            tab.classList.remove("text-on-surface-variant", "hover:text-on-surface");
+          } else {
+            tab.classList.remove("bg-primary", "text-on-primary");
+            tab.classList.add("text-on-surface-variant", "hover:text-on-surface");
+          }
+        });
+      }
+
+      tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          applyLanguage(tab.getAttribute("data-lang"));
+        });
+      });
+
+      askCoachBtn.addEventListener("click", function () {
+        coachReply.textContent = translations[currentLang].coachWelcome;
+        coachSheet.removeAttribute("hidden");
+      });
+
+      closeCoachBtn.addEventListener("click", function () {
+        coachSheet.setAttribute("hidden", "");
+      });
+
+      coachSheet.addEventListener("click", function (e) {
+        if (e.target === coachSheet) {
+          coachSheet.setAttribute("hidden", "");
+        }
+      });
+
+      promptBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const type = btn.getAttribute("data-prompt");
+          coachReply.textContent = type === "food"
+            ? translations[currentLang].replyFood
+            : translations[currentLang].replyRate;
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
