@@ -148,6 +148,17 @@ async function startServer(): Promise<void> {
       `[PaisaPilot] Listening on http://${host}:${port} (model=${config.modelName}, key=${config.hasApiKey ? 'configured' : 'missing'})`
     );
   });
+
+  const shutdown = (signal: string) => {
+    console.log(`[PaisaPilot] Received ${signal}, shutting down gracefully...`);
+    server.close(() => {
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 void startServer();

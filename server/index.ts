@@ -16,6 +16,14 @@ import {
   generateCoachReply,
   logSafeServerEvent,
 } from './gemini.js';
+import {
+  analyzeDualFormatStatementPdf,
+  extractPdfFromMultipart,
+} from './statementAnalyze.js';
+import { handleGmailOAuthRoutes } from './gmailOAuth.js';
+import { handleImapRoutes } from './imapSync.js';
+import { handleSyncRoutes } from './syncRoutes.js';
+import { sniffPdfFormatHints } from '../src/utils/statementParser.js';
 
 const MAX_JSON_BYTES = 128 * 1024; // 128 KB (coach summaries are tiny aggregates)
 const PDF_SIGNATURE = Buffer.from('%PDF-', 'ascii');
@@ -41,9 +49,10 @@ function buildCorsHeaders(req?: http.IncomingMessage): Record<string, string> {
     if (allowed) {
       return {
         'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Credentials': 'true',
         Vary: 'Origin',
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, X-File-Name, X-Language',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-File-Name, X-Language',
       };
     }
   } catch {
@@ -57,7 +66,7 @@ export function sendJson(
   statusCode: number,
   body: unknown,
   req?: http.IncomingMessage,
-  extraHeaders?: Record<string, string>
+  extraHeaders?: Record<string, string | string[]>
 ): void {
   const payload = JSON.stringify(body);
   res.writeHead(statusCode, {
@@ -329,6 +338,172 @@ export function createApiHandler(
       }
     }
 
+    // 2b. Dual-format Indian Bank & UPI App PDF extraction (in-memory only, zero disk storage)
+    if (pathname === '/api/statement/analyze' && method === 'POST') {
+      const requestId = crypto.randomUUID().slice(0, 8);
+      const startedAt = Date.now();
+      let rawBody: Buffer | null = null;
+      let pdfBuffer: Buffer | null = null;
+      let pdfBytes = 0;
+
+      const sendAnalyzeError = (
+        status: number,
+        code: ApiErrorCode,
+        error: string,
+        retryAfterSeconds?: number
+      ) => {
+        sendJson(
+          res,
+          status,
+          retryAfterSeconds !== undefined ? { error, code, retryAfterSeconds } : { error, code },
+          req,
+          retryAfterSeconds !== undefined ? { 'Retry-After': String(retryAfterSeconds) } : undefined
+        );
+      };
+
+      try {
+        const contentType = String(req.headers['content-type'] ?? '').toLowerCase();
+        const isRawPdf = contentType.startsWith('application/pdf');
+        const isMultipart = contentType.startsWith('multipart/form-data');
+
+        if (!isRawPdf && !isMultipart) {
+          sendAnalyzeError(
+            400,
+            'pdf_invalid_type',
+            'PDF only. Please upload a bank or UPI statement saved as a .pdf file.'
+          );
+          return true;
+        }
+
+        let fileName = '';
+        const rawFileNameHeader = req.headers['x-file-name'];
+        if (typeof rawFileNameHeader === 'string') {
+          try {
+            fileName = decodeURIComponent(rawFileNameHeader).trim();
+          } catch {
+            fileName = rawFileNameHeader.trim();
+          }
+        }
+
+        if (isRawPdf) {
+          pdfBuffer = await readBufferBody(req, MAX_PDF_BYTES);
+        } else {
+          // Allow small overhead for multipart boundaries around a max 15 MB PDF
+          rawBody = await readBufferBody(req, MAX_PDF_BYTES + 256 * 1024);
+          const part = extractPdfFromMultipart(rawBody, String(req.headers['content-type'] ?? ''));
+          rawBody = null;
+          if (!part) {
+            sendAnalyzeError(400, 'pdf_invalid_file', 'No PDF file was found in the upload request.');
+            return true;
+          }
+          pdfBuffer = part.pdfBuffer;
+          if (!fileName && part.fileName) {
+            fileName = part.fileName;
+          }
+        }
+
+        if (fileName && !fileName.toLowerCase().endsWith('.pdf')) {
+          sendAnalyzeError(400, 'pdf_invalid_type', 'PDF only. Please choose a file ending in .pdf.');
+          return true;
+        }
+
+        pdfBytes = pdfBuffer.length;
+        if (pdfBytes === 0) {
+          sendAnalyzeError(400, 'pdf_empty_file', 'The uploaded PDF file is empty.');
+          return true;
+        }
+        if (pdfBytes > MAX_PDF_BYTES) {
+          sendAnalyzeError(
+            413,
+            'pdf_too_large',
+            'File is too large. Please upload a PDF under 15 MB.'
+          );
+          return true;
+        }
+        if (!hasPdfMagicBytes(pdfBuffer)) {
+          sendAnalyzeError(
+            400,
+            'pdf_invalid_file',
+            'This file does not look like a valid PDF. Please upload a real PDF statement.'
+          );
+          return true;
+        }
+
+        const apiKey = getApiKey();
+        if (!apiKey) {
+          logSafeServerEvent('error', 'statement_analyze_failed', {
+            requestId,
+            route: '/api/statement/analyze',
+            status: 503,
+            errorCode: 'api_key_missing',
+            pdfBytes,
+            durationMs: Date.now() - startedAt,
+          });
+          sendAnalyzeError(
+            503,
+            'api_key_missing',
+            'No Gemini API key is configured. Please add one in Settings > Secrets.'
+          );
+          return true;
+        }
+
+        // Capture lightweight format hints in memory, then discard raw PDF Buffer immediately
+        const formatHints = sniffPdfFormatHints(pdfBuffer);
+        const pdfBase64 = pdfBuffer.toString('base64');
+        pdfBuffer = null;
+
+        const result = await analyzeDualFormatStatementPdf({
+          pdfBase64,
+          apiKey,
+          requestId,
+          fileName,
+          formatHints,
+        });
+
+        logSafeServerEvent('info', 'statement_analyze_succeeded', {
+          requestId,
+          route: '/api/statement/analyze',
+          status: 200,
+          pdfBytes,
+          txCount: result.rawTransactions.length,
+          durationMs: Date.now() - startedAt,
+        });
+
+        sendJson(res, 200, result, req);
+        return true;
+      } catch (err) {
+        if (err instanceof GeminiServiceError) {
+          logSafeServerEvent('error', 'statement_analyze_failed', {
+            requestId,
+            route: '/api/statement/analyze',
+            status: err.statusCode,
+            errorCode: err.code,
+            pdfBytes,
+            durationMs: Date.now() - startedAt,
+          });
+          sendAnalyzeError(err.statusCode, err.code, err.message, err.retryAfterSeconds);
+          return true;
+        }
+        logSafeServerEvent('error', 'statement_analyze_failed', {
+          requestId,
+          route: '/api/statement/analyze',
+          status: 500,
+          errorCode: 'server_error',
+          pdfBytes,
+          durationMs: Date.now() - startedAt,
+        });
+        sendAnalyzeError(
+          500,
+          'server_error',
+          'We could not process this PDF right now. Please try again.'
+        );
+        return true;
+      } finally {
+        rawBody = null;
+        pdfBuffer = null;
+      }
+    }
+
     // 3. Multilingual AI financial coach (receives aggregate summary only)
     if (pathname === '/api/coach' && method === 'POST') {
       const requestId = crypto.randomUUID().slice(0, 8);
@@ -474,6 +649,33 @@ export function createApiHandler(
         );
         return true;
       }
+    }
+
+    // 4a. Gmail IMAP read-only bank statement PDF fetcher & in-memory parser
+    if (pathname.startsWith('/api/gmail/imap/')) {
+      const handled = await handleImapRoutes(req, res, pathname, method, {
+        sendJson,
+        getApiKey,
+      });
+      if (handled) return true;
+    }
+
+    // 4b. Google Cloud OAuth 2.0 / Demo-sync Gmail routes
+    if (pathname.startsWith('/api/gmail/')) {
+      const handled = await handleGmailOAuthRoutes(req, res, parsedUrl, method, {
+        sendJson,
+        getApiKey,
+      });
+      if (handled) return true;
+    }
+
+    // 5. Email webhook & deterministic SMS parser routes
+    if (pathname.startsWith('/api/sync/')) {
+      const handled = await handleSyncRoutes(req, res, pathname, method, {
+        sendJson,
+        getApiKey,
+      });
+      if (handled) return true;
     }
 
     sendJson(res, 404, { error: 'Not found.', code: 'invalid_request' }, req);

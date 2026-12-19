@@ -1,12 +1,10 @@
 import { useMemo, useState, type ComponentType, type FormEvent } from 'react';
 import {
-  AlertTriangle,
-  CheckCircle2,
+  Compass,
   MessageSquare,
   PiggyBank,
   Repeat,
   UtensilsCrossed,
-  Zap,
 } from 'lucide-react';
 import { formatINR } from '@shared/format';
 import type { GoalInput, GoalPlanResult, StatementAnalysis } from '@shared/types';
@@ -15,9 +13,9 @@ import {
   buildGoalChartSeries,
   computeGoalComfort,
   type GoalActionCard,
-  type GoalComfortVerdict,
 } from '@src/lib/goal-plan-helpers';
 import type { CopyDictionary } from '@src/lib/i18n';
+import { Card, StatNumber, VerdictStepper, type VerdictStepStatus } from './ui';
 
 interface GoalPlanViewProps {
   analysis: StatementAnalysis;
@@ -30,14 +28,11 @@ interface GoalPlanViewProps {
 
 type IconComponent = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
 
-const VERDICT_STEPS: ReadonlyArray<{ id: GoalComfortVerdict; icon: IconComponent }> = [
-  { id: 'comfortable', icon: CheckCircle2 },
-  { id: 'stretch', icon: Zap },
-  { id: 'too_tight', icon: AlertTriangle },
-];
-
 const RING_RADIUS = 34;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+const MAX_GOAL_AMOUNT = 100_000_000;
+const MIN_MONTHS = 1;
+const MAX_MONTHS = 120;
 
 function getActionCardView(
   card: GoalActionCard,
@@ -76,13 +71,19 @@ export function GoalPlanView({
     months: String(goalInput.months),
   }));
 
-  const amountValue = draft.key === syncedKey ? draft.amount : goalInput.goalAmount > 0 ? String(goalInput.goalAmount) : '';
+  const amountValue =
+    draft.key === syncedKey
+      ? draft.amount
+      : goalInput.goalAmount > 0
+        ? String(goalInput.goalAmount)
+        : '';
   const monthsValue = draft.key === syncedKey ? draft.months : String(goalInput.months);
 
   const needsIncome = analysis.totals.monthlyIncome <= 0;
   const [showIncomeOverride, setShowIncomeOverride] = useState(
     needsIncome || goalInput.monthlyIncomeOverride !== null
   );
+  const [inputHint, setInputHint] = useState<string | null>(null);
 
   const hasValidGoal = goalPlan.goalAmount > 0 && goalPlan.months >= 1;
 
@@ -103,13 +104,34 @@ export function GoalPlanView({
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    const cleanedAmount = amountValue.replace(/[^0-9.]/g, '').trim();
-    const parsedAmount = cleanedAmount === '' ? 0 : Math.max(0, Math.round(Number(cleanedAmount)));
-    const nextAmount = Number.isFinite(parsedAmount) ? parsedAmount : 0;
+    const rawAmountNum = Number(amountValue.replace(/,/g, '').trim());
+    const rawMonthsNum = Number(monthsValue.trim());
 
-    const cleanedMonths = monthsValue.replace(/[^0-9]/g, '').trim();
-    const parsedMonths = cleanedMonths === '' ? 1 : Math.round(Number(cleanedMonths));
-    const nextMonths = Math.max(1, Math.min(120, Number.isFinite(parsedMonths) ? parsedMonths : 1));
+    let hint: string | null = null;
+    let nextAmount = 0;
+
+    if (!amountValue.trim() || !Number.isFinite(rawAmountNum) || rawAmountNum <= 0) {
+      nextAmount = 0;
+      hint = copy.plan.enterValues;
+    } else if (rawAmountNum > MAX_GOAL_AMOUNT) {
+      nextAmount = MAX_GOAL_AMOUNT;
+      hint = `Adjusted to maximum supported goal (${formatINR(MAX_GOAL_AMOUNT, 'whole')}).`;
+    } else {
+      nextAmount = Math.round(rawAmountNum);
+    }
+
+    let nextMonths = MIN_MONTHS;
+    if (!monthsValue.trim() || !Number.isFinite(rawMonthsNum) || rawMonthsNum < MIN_MONTHS) {
+      nextMonths = MIN_MONTHS;
+      hint = hint ?? `Timeline adjusted to minimum ${MIN_MONTHS} month.`;
+    } else if (rawMonthsNum > MAX_MONTHS) {
+      nextMonths = MAX_MONTHS;
+      hint = hint ?? `Timeline adjusted to maximum ${MAX_MONTHS} months.`;
+    } else {
+      nextMonths = Math.round(rawMonthsNum);
+    }
+
+    setInputHint(hint);
 
     const nextKey = `${nextAmount}|${nextMonths}`;
     setDraft({
@@ -160,6 +182,13 @@ export function GoalPlanView({
     );
   }
 
+  const stepperStatus: VerdictStepStatus =
+    comfort.verdict === 'too_tight'
+      ? 'tight'
+      : comfort.verdict === 'stretch'
+        ? 'stretch'
+        : 'comfortable';
+
   const ringPct = comfort.comfortPct ?? 0;
   const ringOffset = RING_CIRCUMFERENCE * (1 - ringPct / 100);
   const ringAria =
@@ -177,18 +206,21 @@ export function GoalPlanView({
 
   const yTicks = [
     { value: 0, label: formatINR(0, 'whole') },
-    { value: goalPlan.goalAmount / 2, label: formatINR(Math.round(goalPlan.goalAmount / 2), 'whole') },
+    {
+      value: goalPlan.goalAmount / 2,
+      label: formatINR(Math.round(goalPlan.goalAmount / 2), 'whole'),
+    },
     { value: goalPlan.goalAmount, label: formatINR(goalPlan.goalAmount, 'whole') },
   ];
   const maxYLabelLen = Math.max(...yTicks.map((t) => t.label.length));
 
   function renderChartSvg(compact: boolean) {
     const width = compact ? 326 : 560;
-    const height = compact ? 186 : 212;
+    const height = compact ? 186 : 216;
     const padLeft = compact
       ? Math.max(46, Math.min(92, Math.round(maxYLabelLen * 7.2 + 14)))
       : Math.max(52, Math.min(98, Math.round(maxYLabelLen * 7.6 + 16)));
-    const padRight = compact ? 18 : 20;
+    const padRight = compact ? 18 : 22;
     const padTop = compact ? 16 : 18;
     const padBottom = compact ? 26 : 28;
     const plotW = width - padLeft - padRight;
@@ -203,9 +235,15 @@ export function GoalPlanView({
     const showDots = safeMonths <= (compact ? 14 : 20);
     const dotR = compact ? 3 : 3.5;
 
-    const polylinePoints = chartSeries.points
-      .map((pt) => `${toX(pt.month).toFixed(1)},${toY(pt.amount).toFixed(1)}`)
+    const lineCoords = chartSeries.points.map((pt) => ({
+      x: toX(pt.month),
+      y: toY(pt.amount),
+      pt,
+    }));
+    const polylinePoints = lineCoords
+      .map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`)
       .join(' ');
+    const areaPoints = `${padLeft},${padTop + plotH} ${polylinePoints} ${toX(lastPoint.month).toFixed(1)},${padTop + plotH}`;
 
     return (
       <svg
@@ -213,6 +251,13 @@ export function GoalPlanView({
         className={`h-auto w-full ${compact ? 'block sm:hidden' : 'hidden sm:block'}`}
         aria-hidden="true"
       >
+        <defs>
+          <linearGradient id={compact ? 'goalAreaM' : 'goalAreaD'} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#1B6970" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#1B6970" stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
+
         {yTicks.map((tick, idx) => {
           const y = toY(tick.value);
           return (
@@ -222,14 +267,14 @@ export function GoalPlanView({
                 y1={y}
                 x2={width - padRight}
                 y2={y}
-                className="stroke-[#E1EAEB]"
+                stroke="#DCE7E7"
                 strokeWidth="1"
               />
               <text
                 x={padLeft - 8}
                 y={y + 4}
                 textAnchor="end"
-                className="fill-[#566162] text-[12px] tabular-nums"
+                className="fill-[#526061] text-[12px] tabular-nums"
               >
                 {tick.label}
               </text>
@@ -237,25 +282,31 @@ export function GoalPlanView({
           );
         })}
 
+        <polygon
+          points={areaPoints}
+          fill={`url(#${compact ? 'goalAreaM' : 'goalAreaD'})`}
+        />
+
         <polyline
           points={polylinePoints}
           fill="none"
-          className="stroke-[#1B6970]"
+          stroke="#1B6970"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
 
-        {chartSeries.points.map((pt) => {
+        {lineCoords.map(({ x, y, pt }) => {
           if (pt.month === lastPoint.month) return null;
           if (!showDots && !tickSet.has(pt.month)) return null;
           return (
             <circle
               key={pt.month}
-              cx={toX(pt.month)}
-              cy={toY(pt.amount)}
+              cx={x}
+              cy={y}
               r={dotR}
-              className="fill-white stroke-[#1B6970]"
+              fill="#FFFFFF"
+              stroke="#1B6970"
               strokeWidth="2"
             >
               <title>{`${copy.goalPlan.monthTick(pt.month)}: ${formatINR(pt.amount, 'whole')}`}</title>
@@ -268,13 +319,13 @@ export function GoalPlanView({
             cx={toX(lastPoint.month)}
             cy={toY(lastPoint.amount)}
             r={compact ? 7 : 8}
-            className="fill-[#A8EEF6]"
+            fill="#A8EEF6"
           />
           <circle
             cx={toX(lastPoint.month)}
             cy={toY(lastPoint.amount)}
             r={compact ? 4 : 4.5}
-            className="fill-[#1B6970]"
+            fill="#1B6970"
           />
           <title>{`${copy.goalPlan.monthTick(lastPoint.month)}: ${formatINR(lastPoint.amount, 'whole')}`}</title>
         </g>
@@ -288,7 +339,7 @@ export function GoalPlanView({
               y={height - 6}
               textAnchor="middle"
               className={`text-[12px] tabular-nums ${
-                isLast ? 'fill-[#005B62] font-semibold' : 'fill-[#566162]'
+                isLast ? 'fill-[#1B6970] font-bold' : 'fill-[#526061]'
               }`}
             >
               {copy.goalPlan.monthTick(m)}
@@ -300,23 +351,33 @@ export function GoalPlanView({
   }
 
   return (
-    <div className="overview-screen grid grid-cols-1 gap-6 text-[15px] leading-6 text-[#2A3435] lg:grid-cols-12 lg:items-start lg:gap-8">
-      {/* Left column on desktop (first 4 blocks on mobile) */}
+    <div className="overview-screen grid grid-cols-1 gap-6 text-[15px] leading-6 text-[#1E2A2B] lg:grid-cols-12 lg:items-start lg:gap-7">
+      {/* Left column */}
       <div className="flex flex-col gap-5 lg:col-span-7">
-        {/* 1. Teal hero card */}
+        {/* Hero Save ₹X per month */}
         <section aria-labelledby="goal-hero-title">
-          <article className="flex items-center justify-between gap-4 rounded-[20px] bg-[#1B6970] p-5 text-[#E9FDFF] sm:p-6 lg:p-7">
+          <article className="flex items-center justify-between gap-4 rounded-[24px] bg-[#1B6970] p-6 text-[#E9FDFF] shadow-[var(--shadow-hero)] sm:p-7">
             <div className="min-w-0">
+              <div className="flex items-center gap-2 text-[#A8EEF6]">
+                <Compass className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="text-xs font-semibold uppercase tracking-wide">
+                  Flight plan
+                </span>
+              </div>
               <h1
                 id="goal-hero-title"
-                className="text-[15px] font-medium text-[#E9FDFF]/90 sm:text-[16px]"
+                className="mt-2 text-sm font-medium text-[#E9FDFF]/90"
               >
                 {copy.goalPlan.monthlySavingLabel}
               </h1>
-              <p className="mt-1 text-[34px] leading-tight font-bold tracking-tight text-white tabular-nums sm:text-[42px]">
-                {hasValidGoal ? formatINR(goalPlan.monthlyNeeded, 'whole') : '—'}
+              <p className="mt-1 text-[40px] leading-[1.08] font-bold tracking-tight text-white sm:text-[46px]">
+                {hasValidGoal ? (
+                  <StatNumber value={goalPlan.monthlyNeeded} animate />
+                ) : (
+                  '—'
+                )}
               </p>
-              <p className="mt-1 text-[15px] leading-snug text-[#E9FDFF]">
+              <p className="mt-1.5 text-sm leading-snug text-[#E9FDFF]/95">
                 {hasValidGoal
                   ? copy.goalPlan.toReachInMonths(goalPlan.months)
                   : copy.plan.enterValues}
@@ -324,7 +385,7 @@ export function GoalPlanView({
             </div>
 
             <div
-              className="relative h-[80px] w-[80px] shrink-0 sm:h-[88px] sm:w-[88px]"
+              className="relative h-[88px] w-[88px] shrink-0"
               role="img"
               aria-label={ringAria}
               title={ringAria}
@@ -335,7 +396,7 @@ export function GoalPlanView({
                   cy="44"
                   r={RING_RADIUS}
                   fill="none"
-                  className="stroke-[#E9FDFF]/25"
+                  stroke="rgba(255,255,255,0.2)"
                   strokeWidth="7"
                 />
                 {comfort.comfortPct !== null && ringPct > 0 ? (
@@ -344,71 +405,48 @@ export function GoalPlanView({
                     cy="44"
                     r={RING_RADIUS}
                     fill="none"
-                    className="stroke-[#A8EEF6]"
+                    stroke="#A8EEF6"
                     strokeWidth="7"
                     strokeLinecap="round"
                     strokeDasharray={RING_CIRCUMFERENCE}
                     strokeDashoffset={ringOffset}
                     transform="rotate(-90 44 44)"
+                    style={{ transition: 'stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1)' }}
                   />
                 ) : null}
               </svg>
-              <span className="absolute inset-0 flex items-center justify-center text-[16px] font-bold text-white tabular-nums sm:text-[18px]">
+              <span className="absolute inset-0 flex items-center justify-center text-base font-bold text-white tabular-nums">
                 {comfort.comfortPct !== null ? `${comfort.comfortPct}%` : '—'}
               </span>
             </div>
           </article>
         </section>
 
-        {/* 2. 3-step verdict */}
-        <section
-          aria-label={copy.goalPlan.verdictAriaLabel}
-          className="rounded-[16px] bg-[#EEF5F5] p-4 sm:p-5"
-        >
-          <div role="list" className="grid grid-cols-3 gap-2.5 sm:gap-3">
-            {VERDICT_STEPS.map((step) => {
-              const Icon = step.icon;
-              const isActive = comfort.verdict === step.id;
-              const activeClass =
-                step.id === 'too_tight'
-                  ? 'border-[#9B4500] bg-[#FFDBCA] text-[#331200] font-semibold'
-                  : 'border-[#1B6970] bg-[#A8EEF6] text-[#005B62] font-semibold';
-              const inactiveClass = 'border-[#A9B4B5]/45 bg-white text-[#566162] font-medium';
+        {/* VerdictStepper */}
+        <VerdictStepper
+          status={stepperStatus}
+          labels={{
+            comfortable: copy.goalPlan.steps.comfortable,
+            stretch: copy.goalPlan.steps.stretch,
+            tight: copy.goalPlan.steps.too_tight,
+          }}
+          explanation={renderExplanation()}
+        />
 
-              return (
-                <div
-                  key={step.id}
-                  role="listitem"
-                  aria-current={isActive ? 'step' : undefined}
-                  className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-[12px] border px-2 py-2.5 text-center text-[13px] leading-tight transition-colors sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2.5 sm:text-[15px] ${
-                    isActive ? activeClass : inactiveClass
-                  }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden={true} />
-                  <span className="truncate max-w-full">{copy.goalPlan.steps[step.id]}</span>
-                </div>
-              );
-            })}
-          </div>
-          <p className="mt-3.5 text-[15px] leading-6 text-[#2A3435] tabular-nums">
-            {renderExplanation()}
-          </p>
-        </section>
-
-        {/* 3. Goal amount & months form */}
-        <section className="rounded-[16px] border border-[#A9B4B5] bg-white p-4 sm:p-5">
-          <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)_auto] sm:items-end sm:gap-3.5">
+        {/* Goal inputs */}
+        <Card padding="md">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)_auto] sm:items-end">
               <div className="min-w-0">
                 <label
                   htmlFor="goal-amount"
-                  className="block text-[15px] font-semibold text-[#2A3435]"
+                  className="block text-xs font-semibold uppercase tracking-wide text-[#526061]"
                 >
                   {copy.goalPlan.goalAmountShort}
                 </label>
                 <div className="relative mt-1.5">
                   <span
-                    className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[15px] font-medium text-[#566162]"
+                    className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm font-semibold text-[#526061]"
                     aria-hidden="true"
                   >
                     ₹
@@ -417,17 +455,19 @@ export function GoalPlanView({
                     id="goal-amount"
                     type="number"
                     min={0}
+                    max={MAX_GOAL_AMOUNT}
                     step={1}
                     inputMode="numeric"
                     value={amountValue}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      if (inputHint) setInputHint(null);
                       setDraft({
                         key: syncedKey,
                         amount: e.target.value,
                         months: monthsValue,
-                      })
-                    }
-                    className="min-h-[46px] w-full rounded-[12px] border border-[#A9B4B5]/70 bg-[#EEF5F5] pr-3 pl-8 text-[15px] font-medium text-[#2A3435] tabular-nums focus:border-[#1B6970] focus:bg-white focus:outline-none"
+                      });
+                    }}
+                    className="min-h-[46px] w-full rounded-2xl border border-[#DCE7E7] bg-[#F6FAFA] pr-3 pl-8 text-base font-semibold text-[#1E2A2B] tabular-nums transition-colors focus:border-[#1B6970] focus:bg-[#FFFFFF] focus:outline-none focus:ring-2 focus:ring-[#A8EEF6]"
                   />
                 </div>
               </div>
@@ -435,46 +475,57 @@ export function GoalPlanView({
               <div className="min-w-0">
                 <label
                   htmlFor="goal-months"
-                  className="block text-[15px] font-semibold text-[#2A3435]"
+                  className="block text-xs font-semibold uppercase tracking-wide text-[#526061]"
                 >
                   {copy.goalPlan.monthsShort}
                 </label>
                 <input
                   id="goal-months"
                   type="number"
-                  min={1}
-                  max={120}
+                  min={MIN_MONTHS}
+                  max={MAX_MONTHS}
                   step={1}
                   inputMode="numeric"
                   value={monthsValue}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    if (inputHint) setInputHint(null);
                     setDraft({
                       key: syncedKey,
                       amount: amountValue,
                       months: e.target.value,
-                    })
-                  }
-                  className="mt-1.5 min-h-[46px] w-full rounded-[12px] border border-[#A9B4B5]/70 bg-[#EEF5F5] px-3.5 text-[15px] font-medium text-[#2A3435] tabular-nums focus:border-[#1B6970] focus:bg-white focus:outline-none"
+                    });
+                  }}
+                  className="mt-1.5 min-h-[46px] w-full rounded-2xl border border-[#DCE7E7] bg-[#F6FAFA] px-3.5 text-base font-semibold text-[#1E2A2B] tabular-nums transition-colors focus:border-[#1B6970] focus:bg-[#FFFFFF] focus:outline-none focus:ring-2 focus:ring-[#A8EEF6]"
                 />
               </div>
 
               <button
                 type="submit"
-                className={`col-span-2 inline-flex min-h-[46px] items-center justify-center rounded-full border border-[#1B6970] px-6 text-[15px] font-semibold whitespace-nowrap transition-colors sm:col-span-1 ${
+                className={`col-span-2 inline-flex min-h-[46px] items-center justify-center rounded-full px-6 text-sm font-semibold whitespace-nowrap transition-colors sm:col-span-1 ${
                   isDirty
-                    ? 'bg-[#A8EEF6] text-[#005B62] hover:bg-[#94e5ef]'
-                    : 'bg-[#EEF5F5] text-[#1B6970] hover:bg-[#E1EAEB]'
+                    ? 'bg-[#1B6970] text-white hover:bg-[#15555B]'
+                    : 'border border-[#B8CECF] bg-[#EEF6F6] text-[#1B6970] hover:bg-[#E8F3F4]'
                 }`}
               >
                 {copy.goalPlan.planMyGoal}
               </button>
             </div>
 
+            {inputHint ? (
+              <p
+                role="status"
+                aria-live="polite"
+                className="rounded-xl border border-[#F2C7B3] bg-[#FFF6F2] px-3.5 py-2 text-xs font-medium text-[#9B4500]"
+              >
+                {inputHint}
+              </p>
+            ) : null}
+
             {needsIncome || showIncomeOverride ? (
-              <div className="border-t border-[#E1EAEB] pt-3">
+              <div className="border-t border-[#DCE7E7] pt-3.5">
                 <label
                   htmlFor="income-override"
-                  className="block text-[15px] font-medium text-[#2A3435]"
+                  className="block text-xs font-semibold text-[#526061]"
                 >
                   {copy.plan.incomeOverrideLabel}
                 </label>
@@ -483,6 +534,7 @@ export function GoalPlanView({
                     id="income-override"
                     type="number"
                     min={0}
+                    max={MAX_GOAL_AMOUNT}
                     step={1000}
                     inputMode="numeric"
                     value={goalInput.monthlyIncomeOverride ?? ''}
@@ -492,14 +544,14 @@ export function GoalPlanView({
                         onChangeGoal({ ...goalInput, monthlyIncomeOverride: null });
                         return;
                       }
-                      const num = Math.max(0, Number(raw));
+                      const num = Math.max(0, Math.min(MAX_GOAL_AMOUNT, Number(raw)));
                       onChangeGoal({
                         ...goalInput,
-                        monthlyIncomeOverride: Number.isFinite(num) ? num : null,
+                        monthlyIncomeOverride: Number.isFinite(num) ? Math.round(num) : null,
                       });
                     }}
                     placeholder={copy.plan.incomeOverridePlaceholder}
-                    className="min-h-[44px] w-full max-w-[220px] rounded-[12px] border border-[#A9B4B5]/70 bg-[#EEF5F5] px-3.5 text-[15px] font-medium text-[#2A3435] tabular-nums focus:border-[#1B6970] focus:bg-white focus:outline-none"
+                    className="min-h-[44px] w-full max-w-[220px] rounded-2xl border border-[#DCE7E7] bg-[#F6FAFA] px-3.5 text-base font-semibold text-[#1E2A2B] tabular-nums focus:border-[#1B6970] focus:bg-[#FFFFFF] focus:outline-none focus:ring-2 focus:ring-[#A8EEF6] sm:text-sm"
                   />
                   {!needsIncome ? (
                     <button
@@ -508,7 +560,7 @@ export function GoalPlanView({
                         setShowIncomeOverride(false);
                         onChangeGoal({ ...goalInput, monthlyIncomeOverride: null });
                       }}
-                      className="text-[15px] font-medium text-[#566162] underline underline-offset-4 hover:text-[#2A3435]"
+                      className="text-xs font-semibold text-[#526061] underline underline-offset-4 hover:text-[#1E2A2B]"
                     >
                       {copy.errors.dismiss}
                     </button>
@@ -517,29 +569,23 @@ export function GoalPlanView({
               </div>
             ) : null}
           </form>
-        </section>
+        </Card>
 
-        {/* 4. Month-by-month cumulative savings chart */}
-        <section
-          aria-labelledby="goal-chart-heading"
-          className="rounded-[16px] border border-[#A9B4B5] bg-white p-4 sm:p-6"
-        >
+        {/* Smooth SVG progress area chart */}
+        <Card padding="lg">
           <div className="flex items-start justify-between gap-2.5 sm:items-center">
-            <h2
-              id="goal-chart-heading"
-              className="min-w-0 text-[16px] leading-snug font-semibold text-[#2A3435] sm:text-[18px]"
-            >
+            <h2 className="min-w-0 text-base font-bold text-[#1E2A2B] sm:text-lg">
               {copy.goalPlan.chartTitle}
             </h2>
             {hasValidGoal ? (
-              <span className="inline-flex shrink-0 items-center rounded-full bg-[#A8EEF6] px-3 py-1 text-[13px] font-semibold text-[#005B62] tabular-nums whitespace-nowrap">
+              <span className="inline-flex shrink-0 items-center rounded-full bg-[#A8EEF6] px-3 py-1 text-xs font-semibold text-[#002022] tabular-nums whitespace-nowrap">
                 {copy.goalPlan.goalPill(formatINR(goalPlan.goalAmount, 'whole'))}
               </span>
             ) : null}
           </div>
 
           {!hasValidGoal ? (
-            <p className="mt-4 text-[15px] text-[#566162]">{copy.plan.enterValues}</p>
+            <p className="mt-4 text-sm text-[#526061]">{copy.plan.enterValues}</p>
           ) : (
             <div
               className="mt-4"
@@ -553,16 +599,16 @@ export function GoalPlanView({
               {renderChartSvg(true)}
             </div>
           )}
-        </section>
+        </Card>
       </div>
 
-      {/* Right column on desktop (bottom stack on mobile) */}
+      {/* Right column: action cards + Ask Coach */}
       <div className="flex flex-col gap-5 lg:col-span-5">
         {actionCards.length > 0 ? (
           <section aria-labelledby="goal-actions-heading" className="flex flex-col gap-3">
             <h2
               id="goal-actions-heading"
-              className="text-[18px] font-semibold text-[#2A3435] sm:text-[20px]"
+              className="text-lg font-bold text-[#1E2A2B]"
             >
               {copy.goalPlan.howToGetThere}
             </h2>
@@ -572,19 +618,21 @@ export function GoalPlanView({
                 const { icon: Icon, description } = getActionCardView(card, copy);
                 return (
                   <li key={card.id}>
-                    <article className="flex items-center gap-4 rounded-[16px] bg-[#EEF5F5] p-4 sm:p-5">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-[#A9B4B5]/40 bg-white text-[#1B6970]">
-                        <Icon className="h-5 w-5" aria-hidden={true} />
+                    <Card variant="muted" padding="md">
+                      <div className="flex items-center gap-4">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FFFFFF] text-[#1B6970] shadow-xs">
+                          <Icon className="h-5 w-5" aria-hidden={true} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-[#1B6970] tabular-nums">
+                            {copy.goalPlan.perMonthBadge(formatINR(card.monthlyAmount, 'whole'))}
+                          </p>
+                          <p className="mt-0.5 text-sm leading-snug text-[#1E2A2B]">
+                            {description}
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-[16px] font-bold text-[#1B6970] tabular-nums">
-                          {copy.goalPlan.perMonthBadge(formatINR(card.monthlyAmount, 'whole'))}
-                        </p>
-                        <p className="mt-0.5 text-[15px] leading-snug text-[#2A3435]">
-                          {description}
-                        </p>
-                      </div>
-                    </article>
+                    </Card>
                   </li>
                 );
               })}
@@ -595,7 +643,7 @@ export function GoalPlanView({
         <button
           type="button"
           onClick={() => onAskCoach(copy.coach.starters[2] ?? copy.plan.askCoachAboutGoal)}
-          className="inline-flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-full bg-[#1B6970] px-6 py-4 text-[16px] font-semibold text-[#E9FDFF] transition-colors hover:bg-[#155359] active:scale-[0.99]"
+          className="inline-flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-full bg-[#1B6970] px-6 py-3.5 text-[15px] font-semibold text-white shadow-[var(--shadow-card)] transition-all duration-200 hover:bg-[#15555B] active:bg-[#0F4045]"
         >
           <MessageSquare className="h-5 w-5 shrink-0" aria-hidden="true" />
           <span>{copy.goalPlan.askCoach}</span>

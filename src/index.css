@@ -4,26 +4,57 @@
 @import "@fontsource/jetbrains-mono/600.css";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Noto Sans", "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #F6FAFA;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #EEF6F6;
+  --color-surface-tint: #E8F3F4;
+
+  --color-brand: #1B6970;
+  --color-brand-hover: #15555B;
+  --color-brand-active: #0F4045;
+  --color-accent: #A8EEF6;
+  --color-accent-ink: #002022;
+
+  --color-ink: #1E2A2B;
+  --color-ink-muted: #526061;
+  --color-border-hairline: #DCE7E7;
+  --color-border-strong: #B8CECF;
+
+  --color-warning: #9B4500;
+  --color-warning-soft: #FFEDE5;
+  --color-positive: #176B45;
+  --color-positive-soft: #E7F6EE;
+
+  --shadow-card: 0 1px 2px rgba(27, 105, 112, 0.04), 0 8px 24px -14px rgba(27, 105, 112, 0.12);
+  --shadow-card-hover: 0 2px 6px rgba(27, 105, 112, 0.06), 0 14px 32px -16px rgba(27, 105, 112, 0.18);
+  --shadow-hero: 0 2px 8px rgba(27, 105, 112, 0.06), 0 20px 44px -20px rgba(27, 105, 112, 0.22);
+
+  --radius-card: 20px;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    overflow-x: clip;
   }
 
   body {
     margin: 0;
     min-height: 100dvh;
-    overflow-x: hidden;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    overflow-x: clip;
+    overflow-wrap: anywhere;
   }
 
   :focus-visible {
-    outline: 2px solid #0f766e;
+    outline: 2px solid var(--color-brand);
     outline-offset: 2px;
   }
 
@@ -50,15 +81,20 @@
 }
 
 .overview-screen {
-  font-family: "Noto Sans", "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-sans);
 }
 
+/* Devanagari typography breathing room (Hindi & Marathi) */
 html[lang="hi"],
 html[lang="mr"] {
-  font-family: "Noto Sans Devanagari", "Plus Jakarta Sans", "Noto Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  line-height: 1.625;
+  font-family: "Noto Sans Devanagari", "Noto Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.68;
 }
 
+html[lang="hi"] p,
+html[lang="mr"] p,
+html[lang="hi"] li,
+html[lang="mr"] li,
 html[lang="hi"] button,
 html[lang="mr"] button,
 html[lang="hi"] label,
@@ -70,10 +106,178 @@ html[lang="mr"] dd,
 html[lang="hi"] .overview-screen,
 html[lang="mr"] .overview-screen {
   font-family: "Noto Sans Devanagari", "Noto Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  line-height: 1.625;
+  line-height: 1.68;
 }
 
-.overview-screen :focus-visible {
-  outline: 2px solid #1b6970;
-  outline-offset: 2px;
+html[lang="hi"] h1,
+html[lang="mr"] h1,
+html[lang="hi"] h2,
+html[lang="mr"] h2,
+html[lang="hi"] h3,
+html[lang="mr"] h3 {
+  line-height: 1.45;
+}
+
+/* Subtle motion choreography */
+@keyframes pp-view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pp-view-enter {
+  animation: pp-view-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pp-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.pp-bar-grow {
+  transform-origin: left center;
+  animation: pp-bar-grow 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pp-typing-dot {
+  0%, 80%, 100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+.pp-typing-dot {
+  animation: pp-typing-dot 1.2s ease-in-out infinite;
+}
+
+.pp-typing-dot:nth-child(2) {
+  animation-delay: 160ms;
+}
+
+.pp-typing-dot:nth-child(3) {
+  animation-delay: 320ms;
+}
+
+@keyframes pp-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.pp-skeleton {
+  background: linear-gradient(90deg, #EEF6F6 25%, #E0EEEE 50%, #EEF6F6 75%);
+  background-size: 200% 100%;
+  animation: pp-shimmer 1.5s ease-in-out infinite;
+}
+
+/* Scoped animations for primary header navigation (header nav) */
+@keyframes header-nav-active-settle {
+  0% {
+    transform: translateY(1px) scale(0.97);
+  }
+  55% {
+    transform: translateY(-1px) scale(1.015);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+header nav .header-nav-link {
+  position: relative;
+  z-index: 1;
+  transition:
+    color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+header nav .header-nav-link::after {
+  content: "";
+  position: absolute;
+  right: 0.5rem;
+  bottom: -1px;
+  left: 0.5rem;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(27, 105, 112, 0.25), rgba(27, 105, 112, 0.7), rgba(27, 105, 112, 0.25));
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+header nav .header-nav-link:hover {
+  transform: translateY(-1px);
+  background-color: rgba(27, 105, 112, 0.06);
+}
+
+header nav .header-nav-link:active {
+  transform: translateY(0) scale(0.985);
+}
+
+header nav .header-nav-link:not([data-active="true"]):hover::after,
+header nav .header-nav-link:not([data-active="true"]):focus-visible::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+header nav .header-nav-link[data-active="true"] {
+  animation: header-nav-active-settle 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+header nav .header-nav-pill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 0;
+  height: 36px;
+  border-radius: 0.75rem;
+  background-color: #E8F3F4;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, width, opacity;
+  transform: translate3d(0, -50%, 0);
+}
+
+header nav .header-nav-indicator {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  z-index: 2;
+  height: 2.5px;
+  border-radius: 9999px;
+  background: #1B6970;
+  box-shadow: 0 2px 8px -1px rgba(27, 105, 112, 0.36);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, width, opacity;
+  transform: translate3d(0, 0, 0);
+}
+
+header nav .header-nav-pill[data-ready="true"],
+header nav .header-nav-indicator[data-ready="true"] {
+  transition:
+    transform 300ms cubic-bezier(0.32, 0.72, 0, 1),
+    width 300ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }

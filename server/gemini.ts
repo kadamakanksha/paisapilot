@@ -670,7 +670,7 @@ const EXTRACTION_SCHEMA = {
           description: {
             type: 'string',
             description:
-              'Transaction narration or merchant description as printed. Replace any 10+ digit account, card, or phone numbers with XXXX.',
+              'Full transaction narration as printed, preserving UPI VPA/QR handles (e.g. paytmqr*, bharatpe*, gpay-*, q*@*), UPI LITE / wallet / ATM tags, and HH:MM timestamps if present. Replace any 10+ digit account, card, or phone numbers with XXXX.',
           },
           debit: {
             type: 'number',
@@ -695,14 +695,15 @@ const EXTRACTION_SCHEMA = {
 const EXTRACTION_SYSTEM_INSTRUCTION = `You extract raw transaction rows from Indian bank and UPI statement PDFs into strict JSON.
 
 Rules:
-1. Extract EVERY transaction row across all pages in the exact order printed. Do NOT skip small UPI payments, bank charges, or rows near page breaks.
+1. Extract EVERY transaction row across all pages in the exact order printed. Do NOT skip small ₹10–₹200 UPI payments (auto, chai, nashta, snacks), UPI LITE top-ups, bank charges, or rows near page breaks.
 2. Convert dates to YYYY-MM-DD. Indian statements usually print dates as DD/MM/YYYY or DD-MM-YY.
 3. Put withdrawals (DR / Debit / Paid) in "debit" as a positive number (no minus sign, no ₹, no commas) and set "credit" to 0.
 4. Put deposits (CR / Credit / Received) in "credit" as a positive number and set "debit" to 0.
 5. Copy "balance", "opening_balance", and "closing_balance" ONLY when explicitly printed on the PDF. Omit them if not printed — never calculate or guess them.
 6. Do NOT include "Opening Balance", "Closing Balance", "Brought Forward", "Carried Forward", or "Page Total" rows inside "transactions".
 7. Do NOT calculate totals or add commentary. Return only valid JSON matching the schema.
-8. Mask any 10+ digit account numbers, card numbers, PAN, Aadhaar, or mobile numbers inside "description" with XXXX.`;
+8. Preserve UPI handles/VPA prefixes (paytmqr*, bharatpe*, gpay-*, q*@*), UPI LITE / wallet / ATM labels, and HH:MM timestamps (if printed on PhonePe/GPay/Paytm PDFs) inside "description".
+9. Mask any 10+ digit account numbers, card numbers, PAN, Aadhaar, or mobile numbers inside "description" with XXXX.`;
 
 /**
  * Extract structured transactions from a PDF statement using Gemini Interactions API

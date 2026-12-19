@@ -1,5 +1,14 @@
 import type { UserMode } from '@shared/coachModes';
-import type { ApiErrorCode, CategoryId, GoalVerdict, Language, LeakSeverity } from '@shared/types';
+import type {
+  ApiErrorCode,
+  CategoryId,
+  EnvelopeCategoryKey,
+  EnvelopeChartType,
+  EnvelopeRangeFilter,
+  GoalVerdict,
+  Language,
+  LeakSeverity,
+} from '@shared/types';
 
 export interface CopyDictionary {
   brand: string;
@@ -7,6 +16,7 @@ export interface CopyDictionary {
     howItWorks: string;
     privacy: string;
     overview: string;
+    trends: string;
     leaks: string;
     transactions: string;
     plan: string;
@@ -255,6 +265,174 @@ export interface CopyDictionary {
     reload: string;
   };
   categories: Record<CategoryId, string>;
+  extraCategories: {
+    small_daily: string;
+    small_daily_hint: string;
+    auto_travel: string;
+    snacks_chai: string;
+    rent: string;
+    friends_family: string;
+    smallAndPersonLabel: (amount: string, count: number) => string;
+  };
+  needsHelp: {
+    cardTitle: (count: number, amount: string) => string;
+    whyAsking: string;
+    whyAskingBody: string;
+    reviewButton: string;
+    hideButton: string;
+    likelyBadge: string;
+    showMore: (remaining: number) => string;
+    showLess: string;
+    skip: string;
+    remember: string;
+    remembered: string;
+    downloadRules: string;
+    loadRules: string;
+    rulesLoaded: (count: number) => string;
+    rulesError: string;
+    paymentsCount: (count: number) => string;
+    netZeroExcluded: (count: number, amount: string) => string;
+    reasons: {
+      repeated_small: string;
+      large_round_monthly: string;
+      weekend_social: string;
+      mid_regular: string;
+      single_person: string;
+    };
+  };
+  cashExpense: {
+    addButton: string;
+    title: string;
+    subtitle: string;
+    amountLabel: string;
+    categoryLabel: string;
+    dateLabel: string;
+    noteLabel: string;
+    save: string;
+    cancel: string;
+    manualBadge: string;
+    listTitle: string;
+    separateNote: string;
+    remove: string;
+  };
+  trends: {
+    title: string;
+    subtitle: string;
+    monthlyHeading: string;
+    monthlySubtitle: string;
+    categoryStackHeading: string;
+    categoryStackSubtitle: string;
+    yearlyHeading: string;
+    yearlyEstimateTitle: string;
+    estimateBadge: string;
+    basedOnMonths: (count: number) => string;
+    yearComparisonHeading: string;
+    bestSavingsMonth: string;
+    highestSpendingMonth: string;
+    income: string;
+    spending: string;
+    savings: string;
+    monthBreakdownTitle: (label: string) => string;
+    topCategories: string;
+    topMerchants: string;
+    tapMonthHint: string;
+    empty: string;
+  };
+  spendingAnalytics: {
+    title: string;
+    subtitle: string;
+    monthlyView: string;
+    yearlyView: string;
+    selectMonth: string;
+    editEnvelopesButton: string;
+    ranges: Record<EnvelopeRangeFilter, string>;
+    charts: Record<EnvelopeChartType, string>;
+    categories: Record<EnvelopeCategoryKey, string>;
+    kpiTotalSpent: string;
+    kpiMonthlyAvg: string;
+    kpiBudgetVariance: string;
+    kpiNetSaved: string;
+    underBudget: (amt: string) => string;
+    overBudget: (amt: string) => string;
+    onBudget: string;
+    budgetedLabel: string;
+    actualLabel: string;
+    incomeLabel: string;
+    spendingLabel: string;
+    cumulativeSavedLabel: string;
+    weeklyPaceTitle: string;
+    weeklyPaceSub: (weekAmt: string) => string;
+    sourceStatement: string;
+    sourceEstimated: string;
+    donutCenterLabel: string;
+    filterCategoriesHint: string;
+    showAllCategories: string;
+    emptyCategories: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    modalMonthTab: string;
+    modalBudgetCol: string;
+    modalActualCol: string;
+    modalQuickLogTitle: string;
+    modalAmountPlaceholder: string;
+    modalAddSpend: string;
+    modalSave: string;
+    modalClose: string;
+  };
+  caTrigger: {
+    eyebrow: string;
+    headline: (saved: string, yearlyPace: string) => string;
+    subline: string;
+    trimmedLabel: string;
+    leakLabel: string;
+    askCta: string;
+    connectCta: string;
+  };
+  caModal: {
+    title: string;
+    subtitle: string;
+    snapshotTitle: string;
+    monthlyIncome: string;
+    monthlySpend: string;
+    annualSpendRatio: string;
+    deployableSurplus: string;
+    activeGoal: string;
+    downloadBrief: string;
+    copyBrief: string;
+    copied: string;
+    consultTitle: string;
+    consultSubtitle: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    slotLabel: string;
+    slots: string[];
+    topicLabel: string;
+    topics: string[];
+    submitRequest: string;
+    requestConfirmedTitle: string;
+    requestConfirmedBody: (name: string, slot: string) => string;
+    disclaimer: string;
+    close: string;
+  };
+  virtualCA: {
+    modeCoach: string;
+    modeCA: string;
+    badgeTitle: string;
+    surplusPill: (amount: string) => string;
+    subtitle: string;
+    prompts: {
+      allocate: (amount: string) => string;
+      audit: string;
+      tax: string;
+      compare: string;
+    };
+    applyToGoal: (amount: string) => string;
+    appliedToGoal: string;
+    disclaimerFooter: string;
+    connectButton: string;
+  };
   errors: Record<ApiErrorCode, string> & {
     coachTimeout: string;
     coachUpstream: string;
@@ -275,6 +453,7 @@ export const COPY: Record<Language, CopyDictionary> = {
       howItWorks: 'How it works',
       privacy: 'Privacy',
       overview: 'Overview',
+      trends: 'Trends',
       leaks: 'Leaks',
       transactions: 'Entries',
       plan: 'Goal plan',
@@ -594,6 +773,82 @@ export const COPY: Record<Language, CopyDictionary> = {
       cash: 'Cash & ATM',
       other: 'Other & Transfers',
     },
+    extraCategories: {
+      small_daily: 'Small daily spends',
+      small_daily_hint: 'chai, auto, snacks',
+      auto_travel: 'Auto / travel',
+      snacks_chai: 'Snacks & chai',
+      rent: 'Rent',
+      friends_family: 'Friends & family',
+      smallAndPersonLabel: (amount, count) =>
+        `Small & person payments: ${amount} (${count} ${count === 1 ? 'payment' : 'payments'})`,
+    },
+    needsHelp: {
+      cardTitle: (count, amount) =>
+        `${count} ${count === 1 ? 'payee' : 'payees'} (${amount}) need a quick check`,
+      whyAsking: 'Why am I asking?',
+      whyAskingBody: "Bank statements don't say what a payment was for.",
+      reviewButton: 'Review',
+      hideButton: 'Hide',
+      likelyBadge: 'likely',
+      showMore: (remaining) => `Show more (${remaining})`,
+      showLess: 'Show less',
+      skip: 'Skip',
+      remember: 'Remember',
+      remembered: 'Remembered',
+      downloadRules: 'Download my rules',
+      loadRules: 'Load my rules',
+      rulesLoaded: (count) => `Loaded ${count} saved ${count === 1 ? 'rule' : 'rules'} for this session.`,
+      rulesError: 'Could not read that rules JSON file.',
+      paymentsCount: (count) => `${count} ${count === 1 ? 'payment' : 'payments'}`,
+      netZeroExcluded: (count, amount) =>
+        `${count} matched round-trip ${count === 1 ? 'transfer' : 'transfers'} (${amount}) left out of totals`,
+      reasons: {
+        repeated_small: 'repeated small amounts',
+        large_round_monthly: 'large round payment',
+        weekend_social: 'weekend payment pattern',
+        mid_regular: 'regular mid-size payments',
+        single_person: 'person-to-person transfer',
+      },
+    },
+    cashExpense: {
+      addButton: 'Add cash expense',
+      title: 'Add cash expense',
+      subtitle: 'Log pocket money or cash spends. Kept separate from the bank balance check.',
+      amountLabel: 'Amount (₹)',
+      categoryLabel: 'Category',
+      dateLabel: 'Date',
+      noteLabel: 'Note (optional)',
+      save: 'Add expense',
+      cancel: 'Cancel',
+      manualBadge: 'manual',
+      listTitle: 'Manual cash expenses',
+      separateNote: 'Included in spending totals · bank balance check unchanged',
+      remove: 'Remove',
+    },
+    trends: {
+      title: 'Trends',
+      subtitle: 'Monthly and yearly cash flow built strictly from your parsed entries.',
+      monthlyHeading: 'Monthly income, spending & savings',
+      monthlySubtitle: 'Tap any month to see its top categories and merchants.',
+      categoryStackHeading: 'Spending by category each month',
+      categoryStackSubtitle: 'Shows how your spending mix shifts month to month.',
+      yearlyHeading: 'Yearly view',
+      yearlyEstimateTitle: 'Yearly estimate',
+      estimateBadge: 'Estimate',
+      basedOnMonths: (count) => `Based on ${count} ${count === 1 ? 'month' : 'months'} (monthly average × 12)`,
+      yearComparisonHeading: 'Year-by-year comparison',
+      bestSavingsMonth: 'Best savings month',
+      highestSpendingMonth: 'Highest spending month',
+      income: 'Income',
+      spending: 'Spending',
+      savings: 'Savings',
+      monthBreakdownTitle: (label) => `${label} breakdown`,
+      topCategories: 'Top categories',
+      topMerchants: 'Top merchants',
+      tapMonthHint: 'Select a month above to inspect its breakdown.',
+      empty: 'No dated entries found to plot trends yet.',
+    },
     errors: {
       quota_exceeded:
         'The free-tier AI quota or rate limit has been reached. Please wait a minute and try again. For higher limits, you can select a billing-enabled API key in Settings > Secrets.',
@@ -630,6 +885,134 @@ export const COPY: Record<Language, CopyDictionary> = {
         'PaisaPilot Coach hit a temporary problem and could not reply right now. Please try again in a moment.',
       dismiss: 'Dismiss',
     },
+    spendingAnalytics: {
+      title: 'Envelope spending & yearly reports',
+      subtitle:
+        'Plan monthly envelopes, toggle categories, and inspect budgeted vs. actual spending across the year.',
+      monthlyView: 'Monthly view',
+      yearlyView: 'Yearly view',
+      selectMonth: 'Month',
+      editEnvelopesButton: '+ Log expense / Adjust envelopes',
+      ranges: {
+        this_month: 'This Month',
+        '3m': 'Last 3M',
+        '6m': 'Last 6M',
+        ytd: 'YTD',
+        full_year: 'Full Year',
+      },
+      charts: {
+        stacked_bar: 'Stacked bars',
+        donut: 'Category donut',
+        cashflow: 'Cash flow trend',
+      },
+      categories: {
+        housing: 'Housing & Rent',
+        groceries_food: 'Groceries & Food',
+        transport: 'Transport',
+        utilities: 'Utilities & Bills',
+        shopping: 'Shopping & Lifestyle',
+        health: 'Health',
+        misc: 'Miscellaneous',
+      },
+      kpiTotalSpent: 'Total Spent',
+      kpiMonthlyAvg: 'Monthly Average',
+      kpiBudgetVariance: 'Budget Variance',
+      kpiNetSaved: 'Net Money Saved',
+      underBudget: (amt) => `${amt} under budget`,
+      overBudget: (amt) => `${amt} over budget`,
+      onBudget: 'Right on budget',
+      budgetedLabel: 'Budgeted',
+      actualLabel: 'Actual',
+      incomeLabel: 'Income',
+      spendingLabel: 'Spending',
+      cumulativeSavedLabel: 'Cumulative saved',
+      weeklyPaceTitle: 'Weekly spending pace',
+      weeklyPaceSub: (weekAmt) => `~${weekAmt}/week average this month`,
+      sourceStatement: 'Statement data',
+      sourceEstimated: 'Pre-filled estimate',
+      donutCenterLabel: 'Total spent',
+      filterCategoriesHint: 'Click categories to include/exclude from graphs:',
+      showAllCategories: 'All on',
+      emptyCategories: 'Turn on at least one category to view spending charts.',
+      modalTitle: 'Log expense or adjust envelopes',
+      modalSubtitle:
+        'Changes update your charts, surplus detection, and Virtual CA brief immediately (session only).',
+      modalMonthTab: 'Editing month',
+      modalBudgetCol: 'Monthly budget (₹)',
+      modalActualCol: 'Actual spent (₹)',
+      modalQuickLogTitle: 'Quick log an expense',
+      modalAmountPlaceholder: 'Amount ₹',
+      modalAddSpend: 'Add to month',
+      modalSave: 'Done',
+      modalClose: 'Close',
+    },
+    caTrigger: {
+      eyebrow: 'Surplus detected',
+      headline: (saved, yearlyPace) =>
+        `You saved ${saved} this month (${yearlyPace}/yr pace)! Put this surplus to work.`,
+      subline:
+        'Review an educational SIP & tax-aware allocation with Virtual CA, or export your snapshot for a verified CA.',
+      trimmedLabel: 'Trimmed',
+      leakLabel: 'Watch',
+      askCta: 'Ask AI CA Advisor',
+      connectCta: 'Connect with Verified CA / Export Brief',
+    },
+    caModal: {
+      title: 'Connect with a Verified CA & Export Brief',
+      subtitle:
+        'Download your pre-calculated financial snapshot to prepare for a human Chartered Accountant consultation.',
+      snapshotTitle: 'CA Financial Snapshot',
+      monthlyIncome: 'Monthly income',
+      monthlySpend: 'Monthly spent',
+      annualSpendRatio: 'Yearly spend ratio',
+      deployableSurplus: 'Deployable surplus',
+      activeGoal: 'Active goal',
+      downloadBrief: 'Download brief (.txt)',
+      copyBrief: 'Copy brief',
+      copied: 'Copied',
+      consultTitle: 'Request a consultation slot',
+      consultSubtitle:
+        'Session-only demo booking request — your bank statement never leaves this browser.',
+      nameLabel: 'Your name',
+      namePlaceholder: 'e.g. Aarav Kulkarni',
+      emailLabel: 'Email or phone',
+      emailPlaceholder: 'you@example.com',
+      slotLabel: 'Preferred slot',
+      slots: ['Tomorrow · 11:00 AM', 'Tomorrow · 6:30 PM', 'Saturday · 10:30 AM', 'Monday · 5:00 PM'],
+      topicLabel: 'Primary focus',
+      topics: [
+        'Deploy monthly surplus & SIP plan',
+        'Old vs. New tax regime review',
+        'Annual spending & cash-flow audit',
+        'Freelancer / business compliance',
+      ],
+      submitRequest: 'Request CA consultation',
+      requestConfirmedTitle: 'Consultation brief ready',
+      requestConfirmedBody: (name, slot) =>
+        `Thanks, ${name}. Your session-only request for ${slot} is logged. Download or copy your brief above to share with a practicing ICAI-certified CA.`,
+      disclaimer:
+        'Educational planning only. Formal tax filings and advisory sign-offs must be completed by a practicing ICAI-certified Chartered Accountant.',
+      close: 'Close',
+    },
+    virtualCA: {
+      modeCoach: 'Money Coach',
+      modeCA: 'Virtual CA',
+      badgeTitle: 'Virtual CA — Investment & Tax Desk',
+      surplusPill: (amount) => `Deployable Surplus: ${amount}/mo`,
+      subtitle:
+        'Ask your Virtual CA for a 4-step audit covering cash flow, emergency buffer, goal-matched SIP/debt splits, and Indian tax efficiency.',
+      prompts: {
+        allocate: (amount) => `Allocate my ${amount} saved this month into SIPs & safe assets`,
+        audit: 'Audit my yearly spending graph for hidden leaks',
+        tax: 'How do I invest this surplus tax-efficiently?',
+        compare: 'Compare aggressive vs. conservative plan for my goal',
+      },
+      applyToGoal: (amount) => `Apply ${amount}/mo to Goal Plan`,
+      appliedToGoal: 'Added to Goal Plan',
+      disclaimerFooter:
+        'Educational planning only — Virtual CA projections do not constitute formal tax or SEBI-registered advice. Formal tax filings should be signed off by a practicing ICAI-certified CA.',
+      connectButton: 'Export CA Brief',
+    },
   },
 
   hi: {
@@ -638,6 +1021,7 @@ export const COPY: Record<Language, CopyDictionary> = {
       howItWorks: 'कैसे काम करता है',
       privacy: 'प्राइवेसी',
       overview: 'सारांश',
+      trends: 'ट्रेंड्स',
       leaks: 'फालतू खर्च',
       transactions: 'लेन-देन',
       plan: 'गोल प्लान',
@@ -956,6 +1340,82 @@ export const COPY: Record<Language, CopyDictionary> = {
       cash: 'नकद और ATM',
       other: 'अन्य और ट्रांसफ़र',
     },
+    extraCategories: {
+      small_daily: 'छोटे रोज़ाना खर्च',
+      small_daily_hint: 'चाय, ऑटो, नाश्ता',
+      auto_travel: 'ऑटो / सफ़र',
+      snacks_chai: 'नाश्ता और चाय',
+      rent: 'किराया',
+      friends_family: 'दोस्त और परिवार',
+      smallAndPersonLabel: (amount, count) =>
+        `छोटे और व्यक्तिगत भुगतान: ${amount} (${count} भुगतान)`,
+    },
+    needsHelp: {
+      cardTitle: (count, amount) =>
+        `${count} लोगों (${amount}) की छोटी जाँच ज़रूरी है`,
+      whyAsking: 'यह क्यों पूछ रहे हैं?',
+      whyAskingBody: 'बैंक स्टेटमेंट में यह नहीं लिखा होता कि पेमेंट किस चीज़ का था।',
+      reviewButton: 'देखें',
+      hideButton: 'छुपाएँ',
+      likelyBadge: 'संभावित',
+      showMore: (remaining) => `और देखें (${remaining})`,
+      showLess: 'कम दिखाएँ',
+      skip: 'छोड़ें',
+      remember: 'याद रखें',
+      remembered: 'याद रखा',
+      downloadRules: 'मेरे नियम डाउनलोड करें',
+      loadRules: 'मेरे नियम लोड करें',
+      rulesLoaded: (count) => `इस सत्र के लिए ${count} नियम लोड हो गए।`,
+      rulesError: 'यह नियम JSON फाइल पढ़ी नहीं जा सकी।',
+      paymentsCount: (count) => `${count} भुगतान`,
+      netZeroExcluded: (count, amount) =>
+        `${count} वापस मिले ट्रांसफ़र (${amount}) कुल हिसाब से हटाए गए`,
+      reasons: {
+        repeated_small: 'बार-बार छोटे पेमेंट',
+        large_round_monthly: 'बड़ी गोल रकम',
+        weekend_social: 'वीकेंड पेमेंट पैटर्न',
+        mid_regular: 'नियमित मध्यम पेमेंट',
+        single_person: 'व्यक्तिगत ट्रांसफ़र',
+      },
+    },
+    cashExpense: {
+      addButton: 'नकद खर्च जोड़ें',
+      title: 'नकद खर्च जोड़ें',
+      subtitle: 'पॉकेट मनी या नकद खर्च लिखें। बैंक बैलेंस मिलान से अलग रखा जाएगा।',
+      amountLabel: 'रकम (₹)',
+      categoryLabel: 'कैटेगरी',
+      dateLabel: 'तारीख',
+      noteLabel: 'नोट (वैकल्पिक)',
+      save: 'खर्च जोड़ें',
+      cancel: 'रद्द करें',
+      manualBadge: 'मैन्युअल',
+      listTitle: 'मैन्युअल नकद खर्च',
+      separateNote: 'कुल खर्च में शामिल · बैंक बैलेंस मिलान अपरिवर्तित',
+      remove: 'हटाएँ',
+    },
+    trends: {
+      title: 'ट्रेंड्स',
+      subtitle: 'आपके स्टेटमेंट के असली लेन-देन से बना मासिक और सालाना हिसाब।',
+      monthlyHeading: 'मासिक आमदनी, खर्च और बचत',
+      monthlySubtitle: 'शीर्ष कैटेगरी और मर्चेंट देखने के लिए किसी भी महीने पर टैप करें।',
+      categoryStackHeading: 'हर महीने कैटेगरी के हिसाब से खर्च',
+      categoryStackSubtitle: 'दिखाता है कि महीने दर महीने खर्च कहाँ जा रहा है।',
+      yearlyHeading: 'सालाना व्यू',
+      yearlyEstimateTitle: 'सालाना अनुमान',
+      estimateBadge: 'अनुमान',
+      basedOnMonths: (count) => `${count} महीने के आधार पर (मासिक औसत × 12)`,
+      yearComparisonHeading: 'साल दर साल तुलना',
+      bestSavingsMonth: 'सबसे ज़्यादा बचत वाला महीना',
+      highestSpendingMonth: 'सबसे ज़्यादा खर्च वाला महीना',
+      income: 'आमदनी',
+      spending: 'खर्च',
+      savings: 'बचत',
+      monthBreakdownTitle: (label) => `${label} का ब्योरा`,
+      topCategories: 'प्रमुख कैटेगरी',
+      topMerchants: 'प्रमुख मर्चेंट',
+      tapMonthHint: 'ब्योरा देखने के लिए ऊपर किसी महीने को चुनें।',
+      empty: 'ट्रेंड्स दिखाने के लिए कोई तारीख वाला लेन-देन नहीं मिला।',
+    },
     errors: {
       quota_exceeded:
         'फ़्री-टियर AI कोटा या रेट लिमिट पूरी हो गई है। कृपया एक मिनट रुककर फिर कोशिश करें। ज़्यादा लिमिट के लिए Settings > Secrets में बिलिंग वाली API की चुन सकते हैं।',
@@ -991,6 +1451,134 @@ export const COPY: Record<Language, CopyDictionary> = {
         'PaisaPilot कोच में अस्थायी दिक्कत आ गई। कृपया थोड़ी देर बाद दोबारा पूछें।',
       dismiss: 'बंद करें',
     },
+    spendingAnalytics: {
+      title: 'एन्वेलप खर्च और वार्षिक रिपोर्ट',
+      subtitle:
+        'मासिक बजट तय करें, कैटेगरी फ़िल्टर करें, और पूरे साल का बजट बनाम वास्तविक खर्च देखें।',
+      monthlyView: 'मासिक दृश्य',
+      yearlyView: 'वार्षिक दृश्य',
+      selectMonth: 'महीना',
+      editEnvelopesButton: '+ खर्च जोड़ें / बजट बदलें',
+      ranges: {
+        this_month: 'इस महीने',
+        '3m': 'पिछले 3 माह',
+        '6m': 'पिछले 6 माह',
+        ytd: 'साल में अब तक',
+        full_year: 'पूरा साल',
+      },
+      charts: {
+        stacked_bar: 'स्टैक्ड बार',
+        donut: 'कैटेगरी डोनट',
+        cashflow: 'कैश फ़्लो ट्रेंड',
+      },
+      categories: {
+        housing: 'किराया और आवास',
+        groceries_food: 'राशन और खाना',
+        transport: 'यातायात',
+        utilities: 'बिल और यूटिलिटी',
+        shopping: 'शॉपिंग और लाइफ़स्टाइल',
+        health: 'स्वास्थ्य',
+        misc: 'अन्य खर्च',
+      },
+      kpiTotalSpent: 'कुल खर्च',
+      kpiMonthlyAvg: 'मासिक औसत',
+      kpiBudgetVariance: 'बजट अंतर',
+      kpiNetSaved: 'शुद्ध बचत',
+      underBudget: (amt) => `बजट से ${amt} कम`,
+      overBudget: (amt) => `बजट से ${amt} ज़्यादा`,
+      onBudget: 'बिल्कुल बजट में',
+      budgetedLabel: 'बजट',
+      actualLabel: 'वास्तविक',
+      incomeLabel: 'आय',
+      spendingLabel: 'खर्च',
+      cumulativeSavedLabel: 'संचित बचत',
+      weeklyPaceTitle: 'साप्ताहिक खर्च की रफ़्तार',
+      weeklyPaceSub: (weekAmt) => `इस महीने औसतन ~${weekAmt}/सप्ताह`,
+      sourceStatement: 'स्टेटमेंट डेटा',
+      sourceEstimated: 'अनुमानित डेटा',
+      donutCenterLabel: 'कुल खर्च',
+      filterCategoriesHint: 'ग्राफ़ में कैटेगरी चालू/बंद करने के लिए क्लिक करें:',
+      showAllCategories: 'सभी चालू',
+      emptyCategories: 'चार्ट देखने के लिए कम से कम एक कैटेगरी चालू करें।',
+      modalTitle: 'खर्च जोड़ें या बजट बदलें',
+      modalSubtitle:
+        'बदलाव तुरंत चार्ट, बचत और Virtual CA ब्रीफ़ में दिखते हैं (सिर्फ़ इसी सेशन में)।',
+      modalMonthTab: 'महीना संपादित करें',
+      modalBudgetCol: 'मासिक बजट (₹)',
+      modalActualCol: 'वास्तविक खर्च (₹)',
+      modalQuickLogTitle: 'जल्दी खर्च जोड़ें',
+      modalAmountPlaceholder: 'राशि ₹',
+      modalAddSpend: 'महीने में जोड़ें',
+      modalSave: 'हो गया',
+      modalClose: 'बंद करें',
+    },
+    caTrigger: {
+      eyebrow: 'अतिरिक्त बचत मिली',
+      headline: (saved, yearlyPace) =>
+        `आपने इस महीने ${saved} बचाए (${yearlyPace}/साल की रफ़्तार)! इस बचत को सही जगह लगाएँ।`,
+      subline:
+        'Virtual CA के साथ SIP व टैक्स-समझदार योजना देखें, या प्रमाणित CA के लिए ब्रीफ़ डाउनलोड करें।',
+      trimmedLabel: 'बचत हुई',
+      leakLabel: 'ध्यान दें',
+      askCta: 'AI CA सलाहकार से पूछें',
+      connectCta: 'CA से जुड़ें / ब्रीफ़ डाउनलोड करें',
+    },
+    caModal: {
+      title: 'प्रमाणित CA से जुड़ें और ब्रीफ़ डाउनलोड करें',
+      subtitle:
+        'CA परामर्श की तैयारी के लिए अपना संक्षिप्त वित्तीय स्नैपशॉट डाउनलोड करें।',
+      snapshotTitle: 'CA वित्तीय स्नैपशॉट',
+      monthlyIncome: 'मासिक आय',
+      monthlySpend: 'मासिक खर्च',
+      annualSpendRatio: 'वार्षिक खर्च अनुपात',
+      deployableSurplus: 'निवेश योग्य बचत',
+      activeGoal: 'सक्रिय लक्ष्य',
+      downloadBrief: 'ब्रीफ़ डाउनलोड करें (.txt)',
+      copyBrief: 'कॉपी करें',
+      copied: 'कॉपी हो गया',
+      consultTitle: 'परामर्श स्लॉट का अनुरोध करें',
+      consultSubtitle:
+        'यह सिर्फ़ सेशन डेमो है — आपका बैंक स्टेटमेंट इस ब्राउज़र से बाहर नहीं जाता।',
+      nameLabel: 'आपका नाम',
+      namePlaceholder: 'जैसे आरव कुलकर्णी',
+      emailLabel: 'ईमेल या फ़ोन',
+      emailPlaceholder: 'you@example.com',
+      slotLabel: 'पसंदीदा समय',
+      slots: ['कल · सुबह 11:00', 'कल · शाम 6:30', 'शनिवार · सुबह 10:30', 'सोमवार · शाम 5:00'],
+      topicLabel: 'मुख्य विषय',
+      topics: [
+        'मासिक बचत और SIP योजना',
+        'पुराना बनाम नया टैक्स रिजीम',
+        'वार्षिक खर्च और कैश-फ़्लो ऑडिट',
+        'फ़्रीलांसर / बिज़नेस अनुपालन',
+      ],
+      submitRequest: 'CA परामर्श अनुरोध भेजें',
+      requestConfirmedTitle: 'परामर्श ब्रीफ़ तैयार है',
+      requestConfirmedBody: (name, slot) =>
+        `धन्यवाद, ${name}। ${slot} के लिए आपका सेशन अनुरोध दर्ज हुआ। अभ्यास करने वाले ICAI-प्रमाणित CA को दिखाने के लिए ऊपर से ब्रीफ़ डाउनलोड करें।`,
+      disclaimer:
+        'केवल शैक्षिक योजना हेतु। अंतिम टैक्स फ़ाइलिंग के लिए ICAI-प्रमाणित CA से हस्ताक्षर और सलाह लें।',
+      close: 'बंद करें',
+    },
+    virtualCA: {
+      modeCoach: 'मनी कोच',
+      modeCA: 'Virtual CA',
+      badgeTitle: 'Virtual CA — निवेश और टैक्स डेस्क',
+      surplusPill: (amount) => `उपलब्ध बचत: ${amount}/माह`,
+      subtitle:
+        'कैश-फ़्लो, आपातकालीन फ़ंड, लक्ष्य-आधारित निवेश और टैक्स बचत पर 4-चरण सलाह लें।',
+      prompts: {
+        allocate: (amount) => `इस महीने बचाए ${amount} को SIP और सुरक्षित निवेश में कैसे बाँटें?`,
+        audit: 'मेरे वार्षिक खर्च ग्राफ़ में छिपे लीक की जाँच करें',
+        tax: 'इस बचत को टैक्स-बचत के साथ कैसे निवेश करें?',
+        compare: 'मेरे लक्ष्य के लिए एग्रेसिव बनाम सुरक्षित योजना की तुलना करें',
+      },
+      applyToGoal: (amount) => `गोल प्लान में ${amount}/माह लागू करें`,
+      appliedToGoal: 'गोल प्लान में जोड़ा गया',
+      disclaimerFooter:
+        'केवल शैक्षिक योजना हेतु — औपचारिक टैक्स फ़ाइलिंग और निवेश निर्णयों के लिए ICAI-प्रमाणित CA से सलाह लें।',
+      connectButton: 'CA ब्रीफ़ एक्सपोर्ट',
+    },
   },
 
   mr: {
@@ -999,6 +1587,7 @@ export const COPY: Record<Language, CopyDictionary> = {
       howItWorks: 'कसे काम करते',
       privacy: 'गोपनीयता',
       overview: 'आढावा',
+      trends: 'ट्रेंड्स',
       leaks: 'छोटे खर्च',
       transactions: 'व्यवहार',
       plan: 'गोल प्लॅन',
@@ -1317,6 +1906,82 @@ export const COPY: Record<Language, CopyDictionary> = {
       cash: 'रोख आणि ATM',
       other: 'इतर आणि ट्रान्सफर',
     },
+    extraCategories: {
+      small_daily: 'लहान दैनंदिन खर्च',
+      small_daily_hint: 'चहा, ऑटो, नाश्ता',
+      auto_travel: 'ऑटो / प्रवास',
+      snacks_chai: 'नाश्ता आणि चहा',
+      rent: 'भाडे',
+      friends_family: 'मित्र आणि कुटुंब',
+      smallAndPersonLabel: (amount, count) =>
+        `लहान आणि वैयक्तिक पेमेंट्स: ${amount} (${count} पेमेंट्स)`,
+    },
+    needsHelp: {
+      cardTitle: (count, amount) =>
+        `${count} नावांसाठी (${amount}) छोटी तपासणी आवश्यक आहे`,
+      whyAsking: 'मी हे का विचारत आहे?',
+      whyAskingBody: 'बँक स्टेटमेंटमध्ये पेमेंट कशासाठी होते हे लिहिलेले नसते.',
+      reviewButton: 'तपासा',
+      hideButton: 'लपवा',
+      likelyBadge: 'शक्यता',
+      showMore: (remaining) => `अजून पहा (${remaining})`,
+      showLess: 'कमी दाखवा',
+      skip: 'वगळा',
+      remember: 'लक्षात ठेवा',
+      remembered: 'लक्षात ठेवले',
+      downloadRules: 'माझे नियम डाउनलोड करा',
+      loadRules: 'माझे नियम लोड करा',
+      rulesLoaded: (count) => `या सत्रासाठी ${count} नियम लोड झाले.`,
+      rulesError: 'ती नियम JSON फाईल वाचता आली नाही.',
+      paymentsCount: (count) => `${count} पेमेंट्स`,
+      netZeroExcluded: (count, amount) =>
+        `${count} परत आलेले ट्रान्सफर (${amount}) एकूण हिशोबातून वगळले`,
+      reasons: {
+        repeated_small: 'वारंवार लहान रक्कम',
+        large_round_monthly: 'मोठी गोल रक्कम',
+        weekend_social: 'वीकेंड पेमेंट पॅटर्न',
+        mid_regular: 'नियमित मध्यम पेमेंट्स',
+        single_person: 'वैयक्तिक ट्रान्सफर',
+      },
+    },
+    cashExpense: {
+      addButton: 'रोख खर्च जोडा',
+      title: 'रोख खर्च जोडा',
+      subtitle: 'पॉकेट मनी किंवा रोख खर्च नोंदवा. बँक बॅलन्स तपासणीपासून वेगळे ठेवले जाते.',
+      amountLabel: 'रक्कम (₹)',
+      categoryLabel: 'कॅटेगरी',
+      dateLabel: 'तारीख',
+      noteLabel: 'नोंद (पर्यायी)',
+      save: 'खर्च जोडा',
+      cancel: 'रद्द करा',
+      manualBadge: 'मॅन्युअल',
+      listTitle: 'मॅन्युअल रोख खर्च',
+      separateNote: 'एकूण खर्चात समाविष्ट · बँक बॅलन्स तपासणी अपरिवर्तित',
+      remove: 'काढा',
+    },
+    trends: {
+      title: 'ट्रेंड्स',
+      subtitle: 'तुमच्या स्टेटमेंटमधील खऱ्या व्यवहारांवरून मासिक आणि वार्षिक आढावा.',
+      monthlyHeading: 'मासिक उत्पन्न, खर्च आणि बचत',
+      monthlySubtitle: 'प्रमुख कॅटेगरी आणि मर्चंट पाहण्यासाठी कोणत्याही महिन्यावर टॅप करा.',
+      categoryStackHeading: 'दरमहा कॅटेगरीनुसार खर्च',
+      categoryStackSubtitle: 'दरमहा खर्चाचे प्रमाण कसे बदलते ते दाखवते.',
+      yearlyHeading: 'वार्षिक दृश्य',
+      yearlyEstimateTitle: 'वार्षिक अंदाज',
+      estimateBadge: 'अंदाज',
+      basedOnMonths: (count) => `${count} महिन्यांवर आधारित (मासिक सरासरी × 12)`,
+      yearComparisonHeading: 'वर्षानुसार तुलना',
+      bestSavingsMonth: 'सर्वाधिक बचतीचा महिना',
+      highestSpendingMonth: 'सर्वाधिक खर्चाचा महिना',
+      income: 'उत्पन्न',
+      spending: 'खर्च',
+      savings: 'बचत',
+      monthBreakdownTitle: (label) => `${label} चा तपशील`,
+      topCategories: 'प्रमुख कॅटेगरी',
+      topMerchants: 'प्रमुख मर्चंट',
+      tapMonthHint: 'तपशील पाहण्यासाठी वरचा महिना निवडा.',
+      empty: 'ट्रेंड्स दाखवण्यासाठी तारीख असलेले व्यवहार सापडले नाहीत.',
+    },
     errors: {
       quota_exceeded:
         'फ्री-टियर AI कोटा किंवा रेट लिमिट पूर्ण झाली आहे. कृपया एक मिनिट थांबून पुन्हा प्रयत्न करा. जास्त लिमिटसाठी Settings > Secrets मध्ये बिलिंग असलेली API की निवडू शकता.',
@@ -1351,6 +2016,134 @@ export const COPY: Record<Language, CopyDictionary> = {
       coachUpstream:
         'PaisaPilot कोचमध्ये तात्पुरती अडचण आली. कृपया थोड्या वेळाने पुन्हा विचारा.',
       dismiss: 'बंद करा',
+    },
+    spendingAnalytics: {
+      title: 'एन्व्हलप खर्च आणि वार्षिक अहवाल',
+      subtitle:
+        'मासिक बजेट ठरवा, कॅटेगरी फिल्टर करा आणि वर्षभराचे बजेट विरुद्ध प्रत्यक्ष खर्च पाहा.',
+      monthlyView: 'मासिक दृश्य',
+      yearlyView: 'वार्षिक दृश्य',
+      selectMonth: 'महिना',
+      editEnvelopesButton: '+ खर्च नोंदवा / बजेट बदला',
+      ranges: {
+        this_month: 'हा महिना',
+        '3m': 'मागील 3 म.',
+        '6m': 'मागील 6 म.',
+        ytd: 'वर्षात आत्तापर्यंत',
+        full_year: 'संपूर्ण वर्ष',
+      },
+      charts: {
+        stacked_bar: 'स्टॅक्ड बार',
+        donut: 'कॅटेगरी डोनट',
+        cashflow: 'कॅश फ्लो ट्रेंड',
+      },
+      categories: {
+        housing: 'भाडे आणि निवास',
+        groceries_food: 'किराणा आणि जेवण',
+        transport: 'प्रवास',
+        utilities: 'बिले आणि युटिलिटी',
+        shopping: 'खरेदी आणि लाइफस्टाइल',
+        health: 'आरोग्य',
+        misc: 'इतर खर्च',
+      },
+      kpiTotalSpent: 'एकूण खर्च',
+      kpiMonthlyAvg: 'मासिक सरासरी',
+      kpiBudgetVariance: 'बजेट फरक',
+      kpiNetSaved: 'निव्वळ बचत',
+      underBudget: (amt) => `बजेटपेक्षा ${amt} कमी`,
+      overBudget: (amt) => `बजेटपेक्षा ${amt} जास्त`,
+      onBudget: 'बरोबर बजेटमध्ये',
+      budgetedLabel: 'बजेट',
+      actualLabel: 'प्रत्यक्ष',
+      incomeLabel: 'उत्पन्न',
+      spendingLabel: 'खर्च',
+      cumulativeSavedLabel: 'एकूण साचलेली बचत',
+      weeklyPaceTitle: 'साप्ताहिक खर्चाचा वेग',
+      weeklyPaceSub: (weekAmt) => `या महिन्यात सरासरी ~${weekAmt}/आठवडा`,
+      sourceStatement: 'स्टेटमेंट डेटा',
+      sourceEstimated: 'अंदाजित डेटा',
+      donutCenterLabel: 'एकूण खर्च',
+      filterCategoriesHint: 'ग्राफमध्ये कॅटेगरी चालू/बंद करण्यासाठी क्लिक करा:',
+      showAllCategories: 'सर्व चालू',
+      emptyCategories: 'चार्ट पाहण्यासाठी किमान एक कॅटेगरी चालू ठेवा.',
+      modalTitle: 'खर्च नोंदवा किंवा बजेट बदला',
+      modalSubtitle:
+        'बदल लगेच चार्ट, बचत आणि Virtual CA ब्रीफमध्ये दिसतील (फक्त या सेशनपुरते).',
+      modalMonthTab: 'महिना संपादित करा',
+      modalBudgetCol: 'मासिक बजेट (₹)',
+      modalActualCol: 'प्रत्यक्ष खर्च (₹)',
+      modalQuickLogTitle: 'झटपट खर्च जोडा',
+      modalAmountPlaceholder: 'रक्कम ₹',
+      modalAddSpend: 'महिन्यात जोडा',
+      modalSave: 'पूर्ण झाले',
+      modalClose: 'बंद करा',
+    },
+    caTrigger: {
+      eyebrow: 'अतिरिक्त बचत आढळली',
+      headline: (saved, yearlyPace) =>
+        `तुम्ही या महिन्यात ${saved} वाचवले (${yearlyPace}/वर्ष वेग)! ही बचत योग्य ठिकाणी गुंतवा.`,
+      subline:
+        'Virtual CA सोबत SIP व कर-सजग योजना तपासा किंवा प्रमाणित CA साठी ब्रीफ डाउनलोड करा.',
+      trimmedLabel: 'वाचवले',
+      leakLabel: 'लक्ष द्या',
+      askCta: 'AI CA सल्लागारास विचारा',
+      connectCta: 'CA शी जोडा / ब्रीफ डाउनलोड करा',
+    },
+    caModal: {
+      title: 'प्रमाणित CA शी जोडा आणि ब्रीफ डाउनलोड करा',
+      subtitle:
+        'मानवी CA सल्लामसलतीसाठी तुमचा संक्षिप्त आर्थिक स्नॅपशॉट तयार करून डाउनलोड करा.',
+      snapshotTitle: 'CA आर्थिक स्नॅपशॉट',
+      monthlyIncome: 'मासिक उत्पन्न',
+      monthlySpend: 'मासिक खर्च',
+      annualSpendRatio: 'वार्षिक खर्च गुणोत्तर',
+      deployableSurplus: 'गुंतवणूकयोग्य बचत',
+      activeGoal: 'सक्रिय ध्येय',
+      downloadBrief: 'ब्रीफ डाउनलोड करा (.txt)',
+      copyBrief: 'कॉपी करा',
+      copied: 'कॉपी झाले',
+      consultTitle: 'सल्लामसलत स्लॉटची विनंती करा',
+      consultSubtitle:
+        'हा फक्त सेशन डेमो आहे — तुमचे बँक स्टेटमेंट ब्राउझरमधून बाहेर जात नाही.',
+      nameLabel: 'तुमचे नाव',
+      namePlaceholder: 'उदा. आरव कुलकर्णी',
+      emailLabel: 'ईमेल किंवा फोन',
+      emailPlaceholder: 'you@example.com',
+      slotLabel: 'पसंतीची वेळ',
+      slots: ['उद्या · सकाळी 11:00', 'उद्या · सायं 6:30', 'शनिवार · सकाळी 10:30', 'सोमवार · सायं 5:00'],
+      topicLabel: 'मुख्य विषय',
+      topics: [
+        'मासिक बचत आणि SIP योजना',
+        'जुनी विरुद्ध नवीन कर प्रणाली',
+        'वार्षिक खर्च आणि कॅश-फ्लो ऑडिट',
+        'फ्रीलान्सर / व्यवसाय अनुपालन',
+      ],
+      submitRequest: 'CA सल्लामसलत विनंती पाठवा',
+      requestConfirmedTitle: 'ब्रीफ तयार आहे',
+      requestConfirmedBody: (name, slot) =>
+        `धन्यवाद, ${name}. ${slot} साठी तुमची सेशन विनंती नोंदवली आहे. ICAI-प्रमाणित CA सोबत शेअर करण्यासाठी वरील ब्रीफ डाउनलोड करा.`,
+      disclaimer:
+        'फक्त शैक्षणिक नियोजनासाठी. अधिकृत कर रिटर्नसाठी ICAI-प्रमाणित CA ची सही व सल्ला घ्या.',
+      close: 'बंद करा',
+    },
+    virtualCA: {
+      modeCoach: 'मनी कोच',
+      modeCA: 'Virtual CA',
+      badgeTitle: 'Virtual CA — गुंतवणूक आणि कर डेस्क',
+      surplusPill: (amount) => `गुंतवणूकयोग्य बचत: ${amount}/म.`,
+      subtitle:
+        'कॅश-फ्लो, आपत्कालीन निधी, ध्येयानुसार SIP/डेब्ट वाटप आणि भारतीय कर बचतीवर 4-टप्प्यांतील सल्ला घ्या.',
+      prompts: {
+        allocate: (amount) => `या महिन्यात वाचवलेले ${amount} SIP व सुरक्षित पर्यायांमध्ये कसे गुंतवू?`,
+        audit: 'माझ्या वार्षिक खर्च ग्राफमधील लपलेले लीक तपासा',
+        tax: 'ही बचत कर-कार्यक्षम पद्धतीने कशी गुंतवू?',
+        compare: 'माझ्या ध्येयासाठी आक्रमक विरुद्ध सुरक्षित योजनांची तुलना करा',
+      },
+      applyToGoal: (amount) => `गोल प्लॅनमध्ये ${amount}/म. लागू करा`,
+      appliedToGoal: 'गोल प्लॅनमध्ये जोडले',
+      disclaimerFooter:
+        'फक्त शैक्षणिक नियोजनासाठी — अधिकृत कर फाइलिंगसाठी ICAI-प्रमाणित CA कडून पडताळणी करून घ्या.',
+      connectButton: 'CA ब्रीफ एक्सपोर्ट',
     },
   },
 };

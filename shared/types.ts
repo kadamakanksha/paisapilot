@@ -189,6 +189,71 @@ export interface GoalPlanResult {
   percentOfIncome: number | null;
 }
 
+export type CoachPersonaMode = 'coach' | 'ca';
+
+export type EnvelopeCategoryKey =
+  | 'housing'
+  | 'groceries_food'
+  | 'transport'
+  | 'utilities'
+  | 'shopping'
+  | 'health'
+  | 'misc';
+
+export type EnvelopeTimeframe = 'monthly' | 'yearly';
+
+export type EnvelopeRangeFilter = 'this_month' | '3m' | '6m' | 'ytd' | 'full_year';
+
+export type EnvelopeChartType = 'stacked_bar' | 'donut' | 'cashflow';
+
+export type EnvelopeBudgetMap = Record<EnvelopeCategoryKey, number>;
+
+export type EnvelopeSpendMap = Record<EnvelopeCategoryKey, number>;
+
+export interface MonthlyEnvelopeRecord {
+  monthKey: string; // YYYY-MM
+  year: number;
+  month: number; // 1..12
+  income: number;
+  spentByCategory: EnvelopeSpendMap;
+  source: 'statement' | 'estimated';
+}
+
+export interface SurplusCategoryDelta {
+  key: EnvelopeCategoryKey;
+  budgeted: number;
+  actual: number;
+  variance: number; // budgeted - actual (>0 saved, <0 over)
+}
+
+export interface SurplusSnapshot {
+  monthKey: string;
+  income: number;
+  budgetedTotal: number;
+  actualSpent: number;
+  monthlySurplus: number; // income - actualSpent
+  underBudgetSaved: number; // budgetedTotal - actualSpent
+  currentMonthSaved: number; // max(0, monthlySurplus)
+  annualizedSurplus: number; // currentMonthSaved * 12
+  savingsRatePct: number | null;
+  topTrimmed: SurplusCategoryDelta[];
+  topLeaks: SurplusCategoryDelta[];
+  hasSavings: boolean;
+}
+
+export interface EnvelopeAnalyticsContext {
+  monthKey: string;
+  timeframeLabel: string;
+  totalSpent: number;
+  monthlyAverageSpent: number;
+  totalIncome: number;
+  budgetedTotal: number;
+  budgetVariance: number;
+  netMoneySaved: number;
+  categoryTotals: EnvelopeSpendMap;
+  budgets: EnvelopeBudgetMap;
+}
+
 export interface CoachSummaryContext {
   bankName: string;
   statementPeriod: string;
@@ -228,11 +293,24 @@ export interface CoachSummaryContext {
     availableMonthlySurplus: number;
     suggestedMonths: number | null;
   };
+  smallAndPersonSummary?: {
+    count: number;
+    total: number;
+  };
+  manualCashSummary?: {
+    count: number;
+    total: number;
+  };
+  dataLimitations?: string[];
+  coachMode?: CoachPersonaMode;
+  surplusSnapshot?: SurplusSnapshot;
+  envelopeOverview?: EnvelopeAnalyticsContext;
 }
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
+  persona?: CoachPersonaMode;
 }
 
 export type CategoryOverrides = Record<string, CategoryId>;
