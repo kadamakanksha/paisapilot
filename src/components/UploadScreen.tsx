@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react';
-import { AlertCircle, FileText, Loader2, Lock, Upload } from 'lucide-react';
+import { AlertCircle, FileText, Loader2, Lock, PlayCircle, RotateCw, Upload } from 'lucide-react';
 import type { Language } from '@shared/types';
 import type { CopyDictionary } from '@src/lib/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -13,6 +13,8 @@ interface UploadScreenProps {
   onFileSelected: (file: File) => void;
   onPickFileClick: () => void;
   onTrySample: () => void;
+  onTryDemo: () => void;
+  onRetry?: () => void;
   onClearError: () => void;
 }
 
@@ -25,6 +27,8 @@ export function UploadScreen({
   onFileSelected,
   onPickFileClick,
   onTrySample,
+  onTryDemo,
+  onRetry,
   onClearError,
 }: UploadScreenProps) {
   const [isDragging, setIsDragging] = useState(false);
@@ -98,13 +102,27 @@ export function UploadScreen({
               <div className="flex w-full max-w-sm flex-col items-center" role="alert">
                 <AlertCircle className="h-9 w-9 text-red-700" aria-hidden="true" />
                 <p className="mt-3 text-sm leading-relaxed font-medium text-red-800">{error}</p>
+                {onRetry ? (
+                  <button
+                    type="button"
+                    onClick={onRetry}
+                    className="mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 text-sm font-medium text-white whitespace-nowrap transition-colors hover:bg-teal-800"
+                  >
+                    <RotateCw className="h-4 w-4" aria-hidden="true" />
+                    {copy.landing.tryAgain}
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => {
                     onClearError();
                     onPickFileClick();
                   }}
-                  className="mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 text-sm font-medium text-white whitespace-nowrap transition-colors hover:bg-teal-800"
+                  className={
+                    onRetry
+                      ? 'mt-2.5 inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 whitespace-nowrap transition-colors hover:bg-slate-50 hover:text-slate-900'
+                      : 'mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 text-sm font-medium text-white whitespace-nowrap transition-colors hover:bg-teal-800'
+                  }
                 >
                   <Upload className="h-4 w-4" aria-hidden="true" />
                   {copy.landing.tryAnother}
@@ -136,11 +154,23 @@ export function UploadScreen({
                   {copy.landing.chooseFile}
                 </button>
 
-                <div className="mt-5 flex flex-col items-center gap-1">
+                <button
+                  type="button"
+                  onClick={onTryDemo}
+                  className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-teal-700/45 bg-teal-50/50 px-5 text-sm font-semibold text-teal-900 transition-colors hover:border-teal-700 hover:bg-teal-50 sm:w-auto"
+                >
+                  <PlayCircle className="h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
+                  <span>{copy.landing.demoMode}</span>
+                </button>
+                <p className="mt-1.5 text-xs text-balance text-slate-500">
+                  {copy.landing.demoModeNote}
+                </p>
+
+                <div className="mt-4 flex flex-col items-center gap-1 border-t border-slate-100 pt-3">
                   <button
                     type="button"
                     onClick={onTrySample}
-                    className="min-h-[40px] px-2 text-sm font-medium text-teal-800 underline decoration-teal-700/40 underline-offset-4 transition-colors hover:text-teal-900 hover:decoration-teal-900"
+                    className="min-h-[36px] px-2 text-xs font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 transition-colors hover:text-teal-900 hover:decoration-teal-700"
                   >
                     {copy.landing.trySample}
                   </button>

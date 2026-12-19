@@ -55,7 +55,8 @@ export function sendJson(
   res: http.ServerResponse,
   statusCode: number,
   body: unknown,
-  req?: http.IncomingMessage
+  req?: http.IncomingMessage,
+  extraHeaders?: Record<string, string>
 ): void {
   const payload = JSON.stringify(body);
   res.writeHead(statusCode, {
@@ -63,6 +64,7 @@ export function sendJson(
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     ...buildCorsHeaders(req),
+    ...extraHeaders,
   });
   res.end(payload);
 }
@@ -204,8 +206,19 @@ export function createApiHandler(
       const startedAt = Date.now();
       let pdfBuffer: Buffer | null = null;
       let pdfBytes = 0;
-      const sendExtractError = (status: number, code: ApiErrorCode, error: string) => {
-        sendJson(res, status, { error, code }, req);
+      const sendExtractError = (
+        status: number,
+        code: ApiErrorCode,
+        error: string,
+        retryAfterSeconds?: number
+      ) => {
+        sendJson(
+          res,
+          status,
+          retryAfterSeconds !== undefined ? { error, code, retryAfterSeconds } : { error, code },
+          req,
+          retryAfterSeconds !== undefined ? { 'Retry-After': String(retryAfterSeconds) } : undefined
+        );
       };
       try {
         const contentType = String(req.headers['content-type'] ?? '').toLowerCase();
@@ -293,7 +306,7 @@ export function createApiHandler(
             pdfBytes,
             durationMs: Date.now() - startedAt,
           });
-          sendExtractError(err.statusCode, err.code, err.message);
+          sendExtractError(err.statusCode, err.code, err.message, err.retryAfterSeconds);
           return true;
         }
         logSafeServerEvent('error', 'extract_failed', {
@@ -320,8 +333,19 @@ export function createApiHandler(
       const requestId = crypto.randomUUID().slice(0, 8);
       const startedAt = Date.now();
       let language: Language = 'en';
-      const sendCoachError = (status: number, code: ApiErrorCode, error: string) => {
-        sendJson(res, status, { error, code }, req);
+      const sendCoachError = (
+        status: number,
+        code: ApiErrorCode,
+        error: string,
+        retryAfterSeconds?: number
+      ) => {
+        sendJson(
+          res,
+          status,
+          retryAfterSeconds !== undefined ? { error, code, retryAfterSeconds } : { error, code },
+          req,
+          retryAfterSeconds !== undefined ? { 'Retry-After': String(retryAfterSeconds) } : undefined
+        );
       };
       try {
         const contentType = String(req.headers['content-type'] ?? '').toLowerCase();
@@ -403,7 +427,7 @@ export function createApiHandler(
             language,
             durationMs: Date.now() - startedAt,
           });
-          sendCoachError(err.statusCode, err.code, err.message);
+          sendCoachError(err.statusCode, err.code, err.message, err.retryAfterSeconds);
           return true;
         }
         logSafeServerEvent('error', 'coach_failed', {

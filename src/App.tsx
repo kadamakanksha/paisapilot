@@ -30,19 +30,29 @@ import { LeaksView } from '@src/components/LeaksView';
 import { OverviewView } from '@src/components/OverviewView';
 import { TransactionsView } from '@src/components/TransactionsView';
 import { UploadScreen } from '@src/components/UploadScreen';
+import { createDemoStatement } from '@src/lib/demo-statement';
 import { COPY } from '@src/lib/i18n';
 import { createSampleStatementFile } from '@src/lib/sample-pdf';
 
 type ActiveTab = 'overview' | 'leaks' | 'transactions' | 'plan' | 'coach';
 
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
+const TRANSIENT_UPLOAD_ERRORS: ReadonlySet<ApiErrorCode> = new Set([
+  'service_unavailable',
+  'timeout',
+  'quota_exceeded',
+  'upstream_error',
+  'network_error',
+]);
 
 export default function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const lastFailedUploadRef = useRef<{ file: File; isSample: boolean } | null>(null);
 
   const [language, setLanguage] = useState<Language>('en');
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [isSample, setIsSample] = useState(false);
+  const [isDemo, setIsDemo] = useState(false);
 
   // Kept strictly in React memory — never written to localStorage or sessionStorage.
   const [extracted, setExtracted] = useState<ExtractedStatement | null>(null);
@@ -103,10 +113,17 @@ export default function App() {
     }
   }
 
+  function clearUploadError() {
+    lastFailedUploadRef.current = null;
+    setUploadErrorCode(null);
+  }
+
   function clearAllData() {
+    lastFailedUploadRef.current = null;
     setExtracted(null);
     setOverrides({});
     setIsSample(false);
+    setIsDemo(false);
     setUploadErrorCode(null);
     setCategoryFilter('all');
     setChatMessages([]);
@@ -177,23 +194,28 @@ export default function App() {
       } | null;
 
       if (!response.ok || !data?.extracted) {
-        setUploadErrorCode(resolveApiErrorCode(data?.code, response.status, 'upstream_error'));
+        const code = resolveApiErrorCode(data?.code, response.status, 'upstream_error');
+        lastFailedUploadRef.current = TRANSIENT_UPLOAD_ERRORS.has(code)
+          ? { file, isSample: sampleFlag }
+          : null;
+        setUploadErrorCode(code);
         return;
       }
 
+      lastFailedUploadRef.current = null;
       setExtracted(data.extracted);
       setOverrides({});
       setIsSample(sampleFlag);
+      setIsDemo(false);
       setCategoryFilter('all');
       setChatMessages([]);
       setChatErrorCode(null);
       setActiveTab('overview');
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        setUploadErrorCode('timeout');
-      } else {
-        setUploadErrorCode('network_error');
-      }
+      const code: ApiErrorCode =
+        err instanceof DOMException && err.name === 'AbortError' ? 'timeout' : 'network_error';
+      lastFailedUploadRef.current = { file, isSample: sampleFlag };
+      setUploadErrorCode(code);
     } finally {
       window.clearTimeout(timer);
       setIsUploading(false);
@@ -210,6 +232,30 @@ export default function App() {
   function handleTrySample() {
     const sampleFile = createSampleStatementFile();
     void processPdfFile(sampleFile, true);
+  }
+
+  function handleTryDemo() {
+    if (isUploading) return;
+    lastFailedUploadRef.current = null;
+    setUploadErrorCode(null);
+    setExtracted(createDemoStatement());
+    setOverrides({});
+    setIsSample(false);
+    setIsDemo(true);
+    setCategoryFilter('all');
+    setGoalInput((prev) =>
+      prev.monthlyIncomeOverride !== null ? { ...prev, monthlyIncomeOverride: null } : prev
+    );
+    setChatMessages([]);
+    setChatErrorCode(null);
+    setActiveTab('overview');
+  }
+
+  function handleRetryUpload() {
+    const pending = lastFailedUploadRef.current;
+    if (pending && !isUploading) {
+      void processPdfFile(pending.file, pending.isSample);
+    }
   }
 
   function handleOpenCategory(cat: CategoryId) {
@@ -291,12 +337,12 @@ export default function App() {
     metaParts.push(copy.workspace.entries(analysis.transactionCount));
   }
 
-  const isOverview = Boolean(analysis && activeTab === 'overview');
+  const isLightCanvas = Boolean(analysis && (activeTab === 'overview' || activeTab === 'plan'));
 
   return (
     <div
       className={`flex min-h-dvh flex-col ${
-        isOverview ? 'bg-white text-[#2A3435]' : 'bg-slate-50 text-slate-900'
+        isLightCanvas ? 'bg-white text-[#2A3435]' : 'bg-slate-50 text-slate-900'
       }`}
     >
       <input
@@ -382,14 +428,32 @@ export default function App() {
             onFileSelected={(file) => void processPdfFile(file, false)}
             onPickFileClick={openFilePicker}
             onTrySample={handleTrySample}
-            onClearError={() => setUploadErrorCode(null)}
+            onTryDemo={handleTryDemo}
+            onRetry={
+              uploadErrorCode &&
+              TRANSIENT_UPLOAD_ERRORS.has(uploadErrorCode) &&
+              lastFailedUploadRef.current
+                ? handleRetryUpload
+                : undefined
+            }
+            onClearError={clearUploadError}
           />
         ) : (
           <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
             {/* Workspace utility bar (unboxed statement metadata + language switch + clear data) */}
             <div className="mb-6 flex flex-col gap-3 border-b border-slate-200 pb-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="min-w-0">
-                <p className="truncate text-sm text-slate-600">{metaParts.join(' · ')}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {isDemo ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#1B6970]/45 bg-[#A8EEF6]/45 px-2.5 py-0.5 text-xs font-semibold text-[#005B62] whitespace-nowrap">
+                      <Info className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{copy.workspace.demoBadge}</span>
+                    </span>
+                  ) : null}
+                  <p className="min-w-0 text-xs leading-snug text-slate-600 sm:truncate sm:text-sm">
+                    {metaParts.join(' · ')}
+                  </p>
+                </div>
                 <p className="mt-1 flex items-center gap-1.5 text-xs font-medium">
                   {analysis.reconciliation.status === 'matched' ? (
                     <>
@@ -433,13 +497,27 @@ export default function App() {
                 className="mb-6 flex items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800"
               >
                 <span>{uploadError}</span>
-                <button
-                  type="button"
-                  onClick={() => setUploadErrorCode(null)}
-                  className="text-xs font-medium underline shrink-0"
-                >
-                  {copy.errors.dismiss}
-                </button>
+                <div className="flex items-center gap-3 shrink-0">
+                  {uploadErrorCode &&
+                  TRANSIENT_UPLOAD_ERRORS.has(uploadErrorCode) &&
+                  lastFailedUploadRef.current ? (
+                    <button
+                      type="button"
+                      onClick={handleRetryUpload}
+                      disabled={isUploading}
+                      className="text-xs font-semibold underline disabled:opacity-50"
+                    >
+                      {copy.landing.tryAgain}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={clearUploadError}
+                    className="text-xs font-medium underline"
+                  >
+                    {copy.errors.dismiss}
+                  </button>
+                </div>
               </div>
             ) : null}
 

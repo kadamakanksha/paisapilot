@@ -15,12 +15,21 @@ export type FreeTierModel = typeof FREE_TIER_FLASH_MODEL | typeof FREE_TIER_FLAS
 export class GeminiServiceError extends Error {
   readonly statusCode: number;
   readonly code: ApiErrorCode;
+  readonly retryAfterSeconds?: number;
 
-  constructor(message: string, statusCode: number, code: ApiErrorCode = 'upstream_error') {
+  constructor(
+    message: string,
+    statusCode: number,
+    code: ApiErrorCode = 'upstream_error',
+    retryAfterSeconds?: number
+  ) {
     super(message);
     this.name = 'GeminiServiceError';
     this.statusCode = statusCode;
     this.code = code;
+    if (retryAfterSeconds !== undefined) {
+      this.retryAfterSeconds = retryAfterSeconds;
+    }
   }
 }
 
@@ -298,18 +307,24 @@ export function mapGeminiError(err: unknown, context: 'extract' | 'coach'): Gemi
       'api_key_invalid'
     );
   }
+  const retryAfterMs = extractRetryAfterMs(err);
+  const retryAfterSeconds =
+    retryAfterMs !== null ? Math.max(5, Math.min(60, Math.ceil(retryAfterMs / 1000))) : undefined;
+
   if (status === 429 || reason === 'RESOURCE_EXHAUSTED' || reason === 'QUOTA_OR_RATE_LIMIT') {
     return new GeminiServiceError(
       'The free-tier AI quota or rate limit has been reached. Please wait a minute and try again. For higher limits, you can use a billing-enabled API key in Settings > Secrets.',
       429,
-      'quota_exceeded'
+      'quota_exceeded',
+      retryAfterSeconds
     );
   }
   if (status === 503 || reason === 'SERVICE_UNAVAILABLE') {
     return new GeminiServiceError(
       'The AI service is temporarily busy due to high demand. We retried automatically, but it is still unavailable. Please try again in a minute.',
       503,
-      'service_unavailable'
+      'service_unavailable',
+      retryAfterSeconds
     );
   }
   if (status === 504 || reason === 'TIMEOUT') {
@@ -379,22 +394,33 @@ export interface RetryOptions {
   requestId?: string;
   baseBackoffMs?: number;
   maxBackoffMs?: number;
+  /**
+   * When true, 503/504 cooldowns and Retry-After hints are tracked per model so
+   * failover to a different free-tier model happens immediately (after switchDelayMs)
+   * instead of sleeping on the failing model's Retry-After window.
+   */
+  perModelRetryAfter?: boolean;
+  switchDelayMs?: number;
   sleepFn?: (ms: number) => Promise<void>;
   jitterFn?: () => number;
+  nowFn?: () => number;
   log?: boolean;
 }
 
 const EXTRACT_RETRY_PLAN: readonly RetryStep[] = [
-  { model: FREE_TIER_FLASH_LITE_MODEL, timeoutMs: 30000 },
-  { model: FREE_TIER_FLASH_MODEL, timeoutMs: 40000 },
-  { model: FREE_TIER_FLASH_MODEL, timeoutMs: 45000 },
+  { model: FREE_TIER_FLASH_LITE_MODEL, timeoutMs: 25000 },
+  { model: FREE_TIER_FLASH_MODEL, timeoutMs: 18000 },
+  { model: FREE_TIER_FLASH_LITE_MODEL, timeoutMs: 25000 },
+  { model: FREE_TIER_FLASH_LITE_MODEL, timeoutMs: 25000 },
+  { model: FREE_TIER_FLASH_MODEL, timeoutMs: 20000 },
   { model: FREE_TIER_FLASH_LITE_MODEL, timeoutMs: 30000 },
 ];
 
 const COACH_RETRY_PLAN: readonly RetryStep[] = [
-  { model: FREE_TIER_FLASH_LITE_MODEL, timeoutMs: 8000 },
-  { model: FREE_TIER_FLASH_MODEL, timeoutMs: 15000 },
-  { model: FREE_TIER_FLASH_MODEL, timeoutMs: 20000 },
+  { model: FREE_TIER_FLASH_LITE_MODEL, timeoutMs: 10000 },
+  { model: FREE_TIER_FLASH_MODEL, timeoutMs: 12000 },
+  { model: FREE_TIER_FLASH_LITE_MODEL, timeoutMs: 12000 },
+  { model: FREE_TIER_FLASH_LITE_MODEL, timeoutMs: 15000 },
 ];
 
 /**
@@ -409,11 +435,15 @@ export async function callFreeTierWithRetry<T>(
 ): Promise<{ result: T; model: FreeTierModel; attempts: number }> {
   const baseBackoffMs = options.baseBackoffMs ?? 1000;
   const maxBackoffMs = options.maxBackoffMs ?? 10000;
+  const perModelRetryAfter = options.perModelRetryAfter === true;
+  const switchDelayMs = options.switchDelayMs ?? 250;
   const sleepFn = options.sleepFn ?? sleep;
   const jitterFn = options.jitterFn ?? Math.random;
+  const nowFn = options.nowFn ?? Date.now;
   const shouldLog = options.log !== false;
 
   const failures: Array<{ err: unknown; status: number | null; reason: string }> = [];
+  const modelReadyAt = new Map<FreeTierModel, number>();
 
   for (let i = 0; i < plan.length; i++) {
     const step = plan[i]!;
@@ -450,14 +480,39 @@ export async function callFreeTierWithRetry<T>(
         const expDelay = Math.min(maxBackoffMs, baseBackoffMs * Math.pow(2, i));
         const jitter = Math.round(jitterFn() * Math.min(350, expDelay * 0.25));
         const retryAfter = extractRetryAfterMs(err);
-        backoffMs =
+        const computedDelay =
           retryAfter !== null
             ? Math.min(maxBackoffMs, Math.max(expDelay, retryAfter))
             : Math.min(maxBackoffMs, expDelay + jitter);
+        const nextStep = plan[i + 1]!;
+        const isModelScoped =
+          status === 503 ||
+          status === 504 ||
+          reason === 'SERVICE_UNAVAILABLE' ||
+          reason === 'TIMEOUT';
+
+        if (perModelRetryAfter && isModelScoped) {
+          const now = nowFn();
+          const prevReady = modelReadyAt.get(step.model) ?? 0;
+          modelReadyAt.set(step.model, Math.max(prevReady, now + computedDelay));
+
+          if (nextStep.model !== step.model) {
+            const nextReady = modelReadyAt.get(nextStep.model) ?? 0;
+            const remaining = Math.max(0, nextReady - now);
+            backoffMs = remaining > 0 ? Math.min(maxBackoffMs, remaining) : switchDelayMs;
+          } else {
+            const remaining = Math.max(0, (modelReadyAt.get(step.model) ?? 0) - now);
+            backoffMs = Math.min(maxBackoffMs, Math.max(switchDelayMs, remaining));
+          }
+        } else {
+          backoffMs = computedDelay;
+        }
       }
 
-      if (shouldLog) {
-        logSafeServerEvent(willRetry ? 'warn' : 'error', 'gemini_attempt_failed', {
+      // Only emit an error log when the request will not be retried (exhausted or non-transient).
+      // Recovered retries emit a clean `gemini_retry_succeeded` info entry without error tokens.
+      if (shouldLog && !willRetry) {
+        logSafeServerEvent('error', 'gemini_attempt_failed', {
           requestId: options.requestId,
           route: options.route,
           model: step.model,
@@ -467,8 +522,7 @@ export async function callFreeTierWithRetry<T>(
           sdkErrorName: extractSdkErrorName(err),
           sdkReason: reason,
           durationMs,
-          ...(willRetry ? { backoffMs } : {}),
-          willRetry,
+          willRetry: false,
         });
       }
 
@@ -698,7 +752,14 @@ export async function extractStatementFromPdf(
           },
           { signal, maxRetries: 0 }
         ),
-      { route: '/api/extract', requestId, baseBackoffMs: 1000, maxBackoffMs: 10000 }
+      {
+        route: '/api/extract',
+        requestId,
+        baseBackoffMs: 1500,
+        maxBackoffMs: 8000,
+        perModelRetryAfter: true,
+        switchDelayMs: 250,
+      }
     );
 
     const rawText = interaction.output_text?.trim() ?? '';
@@ -850,7 +911,14 @@ export async function generateCoachReply(params: {
           },
           { signal, maxRetries: 0 }
         ),
-      { route: '/api/coach', requestId, baseBackoffMs: 750, maxBackoffMs: 5000 }
+      {
+        route: '/api/coach',
+        requestId,
+        baseBackoffMs: 750,
+        maxBackoffMs: 5000,
+        perModelRetryAfter: true,
+        switchDelayMs: 250,
+      }
     );
 
     const reply = interaction.output_text?.trim() ?? '';

@@ -21,6 +21,8 @@ export interface CopyDictionary {
     dropTitle: string;
     dropSubtitle: string;
     chooseFile: string;
+    demoMode: string;
+    demoModeNote: string;
     trySample: string;
     sampleNote: string;
     privacyLine: string;
@@ -29,6 +31,7 @@ export interface CopyDictionary {
     readingStep1: string;
     readingStep2: string;
     readingStep3: string;
+    tryAgain: string;
     tryAnother: string;
     backToUpload: string;
     onlyPdfError: string;
@@ -51,6 +54,7 @@ export interface CopyDictionary {
   };
   workspace: {
     sampleLabel: string;
+    demoBadge: string;
     entries: (n: number) => string;
     months: (n: number) => string;
     moneyIn: string;
@@ -184,6 +188,39 @@ export interface CopyDictionary {
     askCoachAboutGoal: string;
     enterValues: string;
   };
+  goalPlan: {
+    monthlySavingLabel: string;
+    toReachInMonths: (months: number) => string;
+    ringAriaLabel: (pct: number) => string;
+    ringEmptyAriaLabel: string;
+    verdictAriaLabel: string;
+    steps: {
+      comfortable: string;
+      stretch: string;
+      too_tight: string;
+    };
+    explanation: {
+      comfortable: (savings: string, buffer: string) => string;
+      stretchTightBuffer: (savings: string, usedPct: number, buffer: string) => string;
+      stretchShortfall: (shortfall: string, savings: string) => string;
+      tooTightNeedsIncome: string;
+      tooTightNoSavings: (deficit: string) => string;
+      tooTightShortfall: (shortfall: string, savings: string) => string;
+    };
+    goalAmountShort: string;
+    monthsShort: string;
+    planMyGoal: string;
+    chartTitle: string;
+    goalPill: (amount: string) => string;
+    chartAriaLabel: (goalAmount: string, months: number) => string;
+    monthTick: (month: number) => string;
+    howToGetThere: string;
+    perMonthBadge: (amount: string) => string;
+    cardFoodDesc: (total: string, count: number) => string;
+    cardSubDesc: (serviceCount: number) => string;
+    cardLeftoverDesc: (hasSips: boolean) => string;
+    askCoach: string;
+  };
   coach: {
     title: string;
     subtitle: string;
@@ -243,6 +280,8 @@ export const COPY: Record<Language, CopyDictionary> = {
       dropTitle: 'Drop your bank or UPI PDF here',
       dropSubtitle: 'PDF only · Up to 15 MB · Unlock password-protected files first',
       chooseFile: 'Choose PDF file',
+      demoMode: 'Demo mode (saved sample data)',
+      demoModeNote: 'Opens a fictional 3-month statement instantly — no AI call needed.',
       trySample: 'Try with a sample PDF',
       sampleNote: 'Sends a test November statement PDF through the same private reader.',
       privacyLine: 'Never stored or logged. Your statement is read once and cleared when you leave.',
@@ -251,6 +290,7 @@ export const COPY: Record<Language, CopyDictionary> = {
       readingStep1: 'Extracting date, description, debit, credit, and balance',
       readingStep2: 'Counting all totals in code and checking closing balance',
       readingStep3: 'Separating SIPs as savings and spotting leaks',
+      tryAgain: 'Try again',
       tryAnother: 'Try another PDF',
       backToUpload: 'Back to upload',
       onlyPdfError: 'PDF only. Please choose a bank or UPI statement ending in .pdf.',
@@ -276,6 +316,7 @@ export const COPY: Record<Language, CopyDictionary> = {
     },
     workspace: {
       sampleLabel: 'Sample file',
+      demoBadge: 'Demo data',
       entries: (n) => (n === 1 ? '1 entry' : `${n} entries`),
       months: (n) => (n === 1 ? '1 month' : `${n} months`),
       moneyIn: 'Money in',
@@ -436,6 +477,54 @@ export const COPY: Record<Language, CopyDictionary> = {
       askCoachAboutGoal: 'Ask coach about this goal',
       enterValues: 'Enter a goal amount and number of months to see your plan.',
     },
+    goalPlan: {
+      monthlySavingLabel: 'Monthly saving',
+      toReachInMonths: (months) =>
+        months === 1 ? 'to reach your goal in 1 month' : `to reach your goal in ${months} months`,
+      ringAriaLabel: (pct) => `Your real monthly savings cover ${pct}% of this goal`,
+      ringEmptyAriaLabel: 'Enter a goal amount to calculate comfort',
+      verdictAriaLabel: 'Goal feasibility',
+      steps: {
+        comfortable: 'Comfortable',
+        stretch: 'Stretch',
+        too_tight: 'Too tight',
+      },
+      explanation: {
+        comfortable: (savings, buffer) =>
+          `Fits easily inside your ${savings}/month average savings, leaving about ${buffer}/month spare.`,
+        stretchTightBuffer: (savings, usedPct, buffer) =>
+          `Uses ${usedPct}% of your ${savings}/month average savings, leaving a ${buffer}/month buffer.`,
+        stretchShortfall: (shortfall, savings) =>
+          `Needs ${shortfall}/month more than your ${savings}/month average savings, so small trims or extra months can help.`,
+        tooTightNeedsIncome:
+          'No money-in was found in this statement, so add your monthly take-home below to check comfort.',
+        tooTightNoSavings: (deficit) =>
+          `Spending exceeded money in by ${deficit}/month in this statement, leaving no monthly savings yet.`,
+        tooTightShortfall: (shortfall, savings) =>
+          `Needs ${shortfall}/month more than your ${savings}/month average savings, so a longer timeline or smaller goal fits better.`,
+      },
+      goalAmountShort: 'Goal amount',
+      monthsShort: 'Months',
+      planMyGoal: 'Plan my goal',
+      chartTitle: 'Month-by-month savings',
+      goalPill: (amount) => `Goal: ${amount}`,
+      chartAriaLabel: (goalAmount, months) =>
+        `Cumulative monthly savings chart reaching ${goalAmount} in ${months} ${months === 1 ? 'month' : 'months'}`,
+      monthTick: (month) => `M${month}`,
+      howToGetThere: 'How to get there',
+      perMonthBadge: (amount) => `+${amount}/mo`,
+      cardFoodDesc: (total, count) =>
+        `Cut food delivery in half (${total}/mo across ${count === 1 ? '1 order' : `${count} orders`})`,
+      cardSubDesc: (serviceCount) =>
+        serviceCount === 1
+          ? 'Your 1 recurring subscription in this statement'
+          : `Your total across ${serviceCount} subscriptions in this statement`,
+      cardLeftoverDesc: (hasSips) =>
+        hasSips
+          ? 'Your average leftover cash after spending and SIPs'
+          : 'Your average leftover cash after spending',
+      askCoach: 'Ask coach',
+    },
     coach: {
       title: 'PaisaPilot Coach',
       subtitle: 'Ask in simple words. Switch languages any time.',
@@ -538,6 +627,8 @@ export const COPY: Record<Language, CopyDictionary> = {
       dropTitle: 'बैंक या UPI का PDF यहाँ डालें',
       dropSubtitle: 'सिर्फ़ PDF · अधिकतम 15 MB · पासवर्ड वाली फाइल पहले अनलॉक करें',
       chooseFile: 'PDF फाइल चुनें',
+      demoMode: 'डेमो मोड (सेव किया सैंपल डेटा)',
+      demoModeNote: '3 महीने का काल्पनिक स्टेटमेंट तुरंत खोलता है — बिना AI कॉल के।',
       trySample: 'सैंपल PDF से आज़माएँ',
       sampleNote: 'एक टेस्ट नवंबर स्टेटमेंट PDF को उसी प्राइवेट रीडर से पढ़ा जाता है।',
       privacyLine: 'कोई फाइल सेव या लॉग नहीं होती। पेज बंद करते ही डेटा हट जाता है।',
@@ -546,6 +637,7 @@ export const COPY: Record<Language, CopyDictionary> = {
       readingStep1: 'तारीख, विवरण, डेबिट, क्रेडिट और बैलेंस निकाला जा रहा है',
       readingStep2: 'सभी जोड़ कोड में गिनकर क्लोज़िंग बैलेंस से मिलाए जा रहे हैं',
       readingStep3: 'SIP को बचत में अलग करके सब्सक्रिप्शन और फूड खर्च जाँचे जा रहे हैं',
+      tryAgain: 'फिर से कोशिश करें',
       tryAnother: 'दूसरा PDF चुनें',
       backToUpload: 'वापस जाएँ',
       onlyPdfError: 'सिर्फ़ PDF चलेगा। कृपया .pdf बैंक या UPI स्टेटमेंट चुनें।',
@@ -571,6 +663,7 @@ export const COPY: Record<Language, CopyDictionary> = {
     },
     workspace: {
       sampleLabel: 'सैंपल फाइल',
+      demoBadge: 'डेमो डेटा',
       entries: (n) => `${n} एंट्री`,
       months: (n) => (n === 1 ? '1 महीना' : `${n} महीने`),
       moneyIn: 'पैसा आया',
@@ -730,6 +823,54 @@ export const COPY: Record<Language, CopyDictionary> = {
       askCoachAboutGoal: 'इस गोल पर कोच से पूछें',
       enterValues: 'प्लान देखने के लिए लक्ष्य की रकम और महीने डालें।',
     },
+    goalPlan: {
+      monthlySavingLabel: 'मासिक बचत',
+      toReachInMonths: (months) =>
+        months === 1 ? '1 महीने में लक्ष्य पाने के लिए' : `${months} महीनों में लक्ष्य पाने के लिए`,
+      ringAriaLabel: (pct) => `आपकी असली मासिक बचत इस लक्ष्य का ${pct}% पूरा करती है`,
+      ringEmptyAriaLabel: 'आकलन देखने के लिए लक्ष्य की रकम डालें',
+      verdictAriaLabel: 'लक्ष्य की व्यवहार्यता',
+      steps: {
+        comfortable: 'आसान',
+        stretch: 'थोड़ा खिंचाव',
+        too_tight: 'बहुत टाइट',
+      },
+      explanation: {
+        comfortable: (savings, buffer) =>
+          `यह आपकी ${savings}/महीना औसत बचत में आराम से आ जाता है और लगभग ${buffer}/महीना बच जाते हैं।`,
+        stretchTightBuffer: (savings, usedPct, buffer) =>
+          `इसमें आपकी ${savings}/महीना औसत बचत का ${usedPct}% लगेगा और केवल ${buffer}/महीना बचेंगे।`,
+        stretchShortfall: (shortfall, savings) =>
+          `यह आपकी ${savings}/महीना औसत बचत से ${shortfall}/महीना ज़्यादा है, हल्की कटौती या थोड़े और महीने मदद करेंगे।`,
+        tooTightNeedsIncome:
+          'इस स्टेटमेंट में कोई आमदनी नहीं मिली, जाँचने के लिए नीचे अपनी मासिक सैलरी डालें।',
+        tooTightNoSavings: (deficit) =>
+          `इस स्टेटमेंट में खर्च आमदनी से ${deficit}/महीना ज़्यादा रहा, इसलिए अभी मासिक बचत नहीं है।`,
+        tooTightShortfall: (shortfall, savings) =>
+          `यह आपकी ${savings}/महीना औसत बचत से ${shortfall}/महीना ज़्यादा है, ज़्यादा समय या छोटा लक्ष्य बेहतर रहेगा।`,
+      },
+      goalAmountShort: 'लक्ष्य राशि',
+      monthsShort: 'महीने',
+      planMyGoal: 'गोल प्लान करें',
+      chartTitle: 'महीने-दर-महीने बचत',
+      goalPill: (amount) => `लक्ष्य: ${amount}`,
+      chartAriaLabel: (goalAmount, months) =>
+        `${months} महीनों में ${goalAmount} तक पहुँचने वाली कुल मासिक बचत का चार्ट`,
+      monthTick: (month) => `M${month}`,
+      howToGetThere: 'यहाँ तक कैसे पहुँचें',
+      perMonthBadge: (amount) => `+${amount}/माह`,
+      cardFoodDesc: (total, count) =>
+        `फूड डिलीवरी खर्च आधा करें (${count} ऑर्डर पर ${total}/माह)`,
+      cardSubDesc: (serviceCount) =>
+        serviceCount === 1
+          ? 'इस स्टेटमेंट में आपका 1 नियमित सब्सक्रिप्शन'
+          : `इस स्टेटमेंट में ${serviceCount} सब्सक्रिप्शन का कुल खर्च`,
+      cardLeftoverDesc: (hasSips) =>
+        hasSips
+          ? 'खर्च और SIP के बाद बची औसत मासिक रकम'
+          : 'खर्च के बाद बची औसत मासिक रकम',
+      askCoach: 'कोच से पूछें',
+    },
     coach: {
       title: 'PaisaPilot कोच',
       subtitle: 'आसान शब्दों में पूछें। कभी भी भाषा बदलें।',
@@ -831,6 +972,8 @@ export const COPY: Record<Language, CopyDictionary> = {
       dropTitle: 'बँक किंवा UPI चे PDF येथे टाका',
       dropSubtitle: 'फक्त PDF · कमाल 15 MB · पासवर्ड असलेली फाईल आधी अनलॉक करा',
       chooseFile: 'PDF फाईल निवडा',
+      demoMode: 'डेमो मोड (जतन केलेला नमुना डेटा)',
+      demoModeNote: '3 महिन्यांचे काल्पनिक स्टेटमेंट लगेच उघडते — AI कॉलशिवाय.',
       trySample: 'नमुना PDF वापरून पहा',
       sampleNote: 'एक चाचणी नोव्हेंबर स्टेटमेंट PDF त्याच खासगी रीडरमधून वाचले जाते.',
       privacyLine: 'काहीही सेव्ह किंवा लॉग होत नाही. पान बंद करताच माहिती निघून जाते.',
@@ -839,6 +982,7 @@ export const COPY: Record<Language, CopyDictionary> = {
       readingStep1: 'तारीख, तपशील, डेबिट, क्रेडिट आणि शिल्लक काढली जात आहे',
       readingStep2: 'सर्व बेरीज कोडमध्ये मोजून क्लोजिंग बॅलन्सशी तपासली जात आहे',
       readingStep3: 'SIP बचतीत वेगळे करून फूड डिलिव्हरी व सबस्क्रिप्शन शोधले जात आहेत',
+      tryAgain: 'पुन्हा प्रयत्न करा',
       tryAnother: 'दुसरे PDF निवडा',
       backToUpload: 'मागे जा',
       onlyPdfError: 'फक्त PDF चालेल. कृपया .pdf बँक किंवा UPI स्टेटमेंट निवडा.',
@@ -864,6 +1008,7 @@ export const COPY: Record<Language, CopyDictionary> = {
     },
     workspace: {
       sampleLabel: 'नमुना फाईल',
+      demoBadge: 'डेमो डेटा',
       entries: (n) => `${n} नोंदी`,
       months: (n) => (n === 1 ? '1 महिना' : `${n} महिने`),
       moneyIn: 'पैसे आले',
@@ -1022,6 +1167,54 @@ export const COPY: Record<Language, CopyDictionary> = {
       useMonths: (m) => `${m} महिने घ्या`,
       askCoachAboutGoal: 'या ध्येयाबद्दल कोचला विचारा',
       enterValues: 'प्लॅन पाहण्यासाठी रक्कम आणि महिने टाका.',
+    },
+    goalPlan: {
+      monthlySavingLabel: 'मासिक बचत',
+      toReachInMonths: (months) =>
+        months === 1 ? '1 महिन्यात ध्येय गाठण्यासाठी' : `${months} महिन्यांत ध्येय गाठण्यासाठी`,
+      ringAriaLabel: (pct) => `तुमची खरी मासिक बचत या ध्येयाचा ${pct}% भाग पूर्ण करते`,
+      ringEmptyAriaLabel: 'अंदाज पाहण्यासाठी ध्येयाची रक्कम टाका',
+      verdictAriaLabel: 'ध्येयाची शक्यता',
+      steps: {
+        comfortable: 'सोपे',
+        stretch: 'थोडे कठीण',
+        too_tight: 'खूप घट्ट',
+      },
+      explanation: {
+        comfortable: (savings, buffer) =>
+          `हे तुमच्या ${savings}/महिना सरासरी बचतीत सहज बसते आणि सुमारे ${buffer}/महिना शिल्लक राहतात.`,
+        stretchTightBuffer: (savings, usedPct, buffer) =>
+          `यासाठी तुमच्या ${savings}/महिना सरासरी बचतीचा ${usedPct}% भाग लागेल आणि ${buffer}/महिना शिल्लक राहतील.`,
+        stretchShortfall: (shortfall, savings) =>
+          `हे तुमच्या ${savings}/महिना सरासरी बचतीपेक्षा ${shortfall}/महिना जास्त आहे, थोडी कपात किंवा अधिक महिने मदत करतील.`,
+        tooTightNeedsIncome:
+          'या स्टेटमेंटमध्ये उत्पन्न सापडले नाही, तपासण्यासाठी खाली तुमचा मासिक पगार टाका.',
+        tooTightNoSavings: (deficit) =>
+          `या स्टेटमेंटमध्ये खर्च उत्पन्नापेक्षा ${deficit}/महिना जास्त झाला, त्यामुळे सध्या मासिक बचत नाही.`,
+        tooTightShortfall: (shortfall, savings) =>
+          `हे तुमच्या ${savings}/महिना सरासरी बचतीपेक्षा ${shortfall}/महिना जास्त आहे, जास्त वेळ किंवा लहान ध्येय सोयीचे ठरेल.`,
+      },
+      goalAmountShort: 'ध्येय रक्कम',
+      monthsShort: 'महिने',
+      planMyGoal: 'ध्येय आखा',
+      chartTitle: 'महिना-दर-महिना बचत',
+      goalPill: (amount) => `ध्येय: ${amount}`,
+      chartAriaLabel: (goalAmount, months) =>
+        `${months} महिन्यांत ${goalAmount} पर्यंत पोहोचणारा एकूण मासिक बचतीचा तक्ता`,
+      monthTick: (month) => `M${month}`,
+      howToGetThere: 'इथपर्यंत कसे पोहोचायचे',
+      perMonthBadge: (amount) => `+${amount}/महिना`,
+      cardFoodDesc: (total, count) =>
+        `फूड डिलिव्हरी खर्च निम्मा करा (${count} ऑर्डरवर ${total}/महिना)`,
+      cardSubDesc: (serviceCount) =>
+        serviceCount === 1
+          ? 'या स्टेटमेंटमधील तुमचे 1 नियमित सबस्क्रिप्शन'
+          : `या स्टेटमेंटमधील ${serviceCount} सबस्क्रिप्शनची एकूण रक्कम`,
+      cardLeftoverDesc: (hasSips) =>
+        hasSips
+          ? 'खर्च आणि SIP नंतर उरलेली सरासरी मासिक रक्कम'
+          : 'खर्चानंतर उरलेली सरासरी मासिक रक्कम',
+      askCoach: 'कोचला विचारा',
     },
     coach: {
       title: 'PaisaPilot कोच',

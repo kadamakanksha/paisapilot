@@ -18,6 +18,7 @@ import {
   type SafeLogMeta,
 } from '../server/gemini.js';
 import { createApiHandler } from '../server/index.js';
+import { createDemoStatement } from '../src/lib/demo-statement.js';
 import { COPY } from '../src/lib/i18n.js';
 import { createSampleStatementPdfBytes } from '../src/lib/sample-pdf.js';
 
@@ -243,6 +244,40 @@ describe('PaisaPilot deterministic analysis', () => {
     const text = new TextDecoder('ascii').decode(bytes);
     expect(text.startsWith('%PDF-1.4\n')).toBe(true);
     expect(text.trimEnd().endsWith('%%EOF')).toBe(true);
+  });
+
+  it('builds a reconciled 84-entry demo statement (1 Sep to 30 Nov 2026, ₹8,500 opening, ₹38,000/mo salary, ₹18,286 closing)', () => {
+    const demo = createDemoStatement();
+    expect(demo.transactions).toHaveLength(84);
+    expect(demo.openingBalance).toBe(8500);
+    expect(demo.closingBalance).toBe(18286);
+    expect(demo.statementPeriod).toBe('01/09/2026 to 30/11/2026');
+    expect(demo.transactions[0]?.date).toBe('2026-09-01');
+    expect(demo.transactions[83]?.date).toBe('2026-11-30');
+
+    const analysis = analyzeStatement(demo);
+    expect(analysis.monthsCovered).toBe(3);
+    expect(analysis.transactionCount).toBe(84);
+    expect(analysis.totals.totalCredits).toBe(114000);
+    expect(analysis.totals.monthlyIncome).toBe(38000);
+    expect(analysis.totals.totalSipSavings).toBe(15000);
+    expect(analysis.reconciliation.status).toBe('matched');
+    expect(analysis.reconciliation.expectedClosingBalance).toBe(18286);
+    expect(analysis.reconciliation.difference).toBe(0);
+    expect(analysis.reconciliation.rowMismatchCount).toBe(0);
+    expect(analysis.leaks.subscriptions.recurringMerchants).toHaveLength(4);
+    expect(analysis.leaks.foodDelivery.count).toBe(18);
+    expect(analysis.categories.find((c) => c.id === 'cash')?.total).toBe(5000);
+    expect(
+      analysis.transactions
+        .filter((t) => t.description.includes('INSTAMART'))
+        .every((t) => t.category === 'groceries')
+    ).toBe(true);
+
+    for (const lang of ['en', 'hi', 'mr'] as const) {
+      expect(COPY[lang].landing.demoMode.trim().length).toBeGreaterThan(5);
+      expect(COPY[lang].workspace.demoBadge.trim().length).toBeGreaterThan(3);
+    }
   });
 
   it('classifies ATM cash withdrawals as cash and counts only recurring autopay merchants (₹2,697/month, ₹8,091 for 3 months, 15 entries, ₹32,364/year)', () => {
@@ -619,6 +654,69 @@ describe('Gemini retry backoff, error mapping, and privacy-safe logging', () => 
     expect(delays).toEqual([3000, 5000]);
   });
 
+  it('fails over immediately to another model on 503 with perModelRetryAfter and propagates retryAfterSeconds', async () => {
+    const delays: number[] = [];
+    let clock = 1000;
+    let attempt = 0;
+    const altPlan: readonly RetryStep[] = [
+      { model: FREE_TIER_FLASH_LITE_MODEL, timeoutMs: 200 },
+      { model: FREE_TIER_FLASH_MODEL, timeoutMs: 200 },
+      { model: FREE_TIER_FLASH_LITE_MODEL, timeoutMs: 200 },
+      { model: FREE_TIER_FLASH_LITE_MODEL, timeoutMs: 200 },
+    ];
+
+    const outcome = await callFreeTierWithRetry(
+      altPlan,
+      async () => {
+        attempt += 1;
+        clock += 500;
+        if (attempt === 1) {
+          throw { status: 503, headers: new Headers({ 'Retry-After': '30' }) };
+        }
+        if (attempt === 2) {
+          throw { status: 503, headers: new Headers({ 'Retry-After': '30' }) };
+        }
+        if (attempt === 3) {
+          throw { status: 429, headers: new Headers({ 'Retry-After': '4' }) };
+        }
+        return 'ok';
+      },
+      {
+        route: '/api/extract',
+        baseBackoffMs: 1000,
+        maxBackoffMs: 8000,
+        perModelRetryAfter: true,
+        switchDelayMs: 250,
+        jitterFn: () => 0,
+        nowFn: () => clock,
+        sleepFn: async (ms) => {
+          delays.push(ms);
+          clock += ms;
+        },
+        log: false,
+      }
+    );
+
+    expect(outcome.result).toBe('ok');
+    expect(outcome.attempts).toBe(4);
+    // 1->2 switches lite->hydrogen immediately (250ms); 2->3 returns to lite after 8000 - (250 + 500) = 7250ms; 3->4 is 429 (max(4000, 4000)=4000ms).
+    expect(delays).toEqual([250, 7250, 4000]);
+
+    const mapped503 = mapGeminiError(
+      { status: 503, headers: new Headers({ 'Retry-After': '30' }) },
+      'extract'
+    );
+    expect(mapped503.code).toBe('service_unavailable');
+    expect(mapped503.retryAfterSeconds).toBe(30);
+
+    const mappedClamped = mapGeminiError(
+      { status: 429, headers: new Headers({ 'Retry-After': '180' }) },
+      'coach'
+    );
+    expect(mappedClamped.code).toBe('quota_exceeded');
+    expect(mappedClamped.retryAfterSeconds).toBe(60);
+  });
+
   it('surfaces the most informative error when retries are exhausted', async () => {
     const shortPlan = plan.slice(0, 3);
     const runExhausted = async (errors: unknown[]) => {
@@ -675,6 +773,7 @@ describe('Gemini retry backoff, error mapping, and privacy-safe logging', () => 
   });
 
   it('logs only allowlisted metadata and never leaks raw statement text or error messages', async () => {
+    const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const secret = 'AC 999888777666 SECRET SALARY';
@@ -687,6 +786,36 @@ describe('Gemini retry backoff, error mapping, and privacy-safe logging', () => 
       rawMessage: secret,
     } as unknown as SafeLogMeta);
 
+    // A transient 503 that recovers on retry logs a clean success entry with zero error tokens.
+    let recoveryAttempt = 0;
+    const recovered = await callFreeTierWithRetry(
+      plan.slice(0, 2),
+      async () => {
+        recoveryAttempt += 1;
+        if (recoveryAttempt === 1) {
+          throw { status: 503, name: 'InternalServerError', message: `Busy near ${secret}` };
+        }
+        return 'ok';
+      },
+      {
+        route: '/api/coach',
+        requestId: 'reqrec01',
+        sleepFn: async () => {},
+        jitterFn: () => 0,
+        log: true,
+      }
+    );
+    expect(recovered.result).toBe('ok');
+
+    const recoveryInfoLogs = infoSpy.mock.calls.flat().join('\n');
+    expect(recoveryInfoLogs).toContain('gemini_retry_succeeded');
+    expect(recoveryInfoLogs).toContain('requestId=reqrec01');
+    expect(recoveryInfoLogs).not.toContain('InternalServerError');
+    expect(recoveryInfoLogs).not.toContain('SERVICE_UNAVAILABLE');
+    expect(recoveryInfoLogs).not.toContain('status=503');
+    expect(errSpy).not.toHaveBeenCalled();
+
+    // Exhausted retries skip intermediate chatter and still log the terminal failure.
     await expect(
       callFreeTierWithRetry(
         plan.slice(0, 2),
@@ -703,7 +832,15 @@ describe('Gemini retry backoff, error mapping, and privacy-safe logging', () => 
       )
     ).rejects.toBeDefined();
 
-    const allLogs = [...warnSpy.mock.calls, ...errSpy.mock.calls].flat().join('\n');
+    const infoLogs = infoSpy.mock.calls.flat().join('\n');
+    const errLogs = errSpy.mock.calls.flat().join('\n');
+    const allLogs = [infoLogs, ...warnSpy.mock.calls.flat(), errLogs].join('\n');
+    expect(infoLogs).not.toContain('gemini_attempt_retrying');
+    expect(infoLogs).not.toContain('req12345');
+    expect(warnSpy).toHaveBeenCalledTimes(1); // only the explicit test_event warn above
+    expect(errSpy).toHaveBeenCalledTimes(1);
+    expect(errLogs).toContain('gemini_attempt_failed');
+    expect(errLogs).toContain('willRetry=false');
     expect(allLogs).toContain('requestId=req12345');
     expect(allLogs).toContain('sdkReason=SERVICE_UNAVAILABLE');
     expect(allLogs).not.toContain('999888777666');
