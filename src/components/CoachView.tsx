@@ -1,19 +1,26 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, Loader2, Lock, Send } from 'lucide-react';
+import { AlertCircle, Loader2, Lock, RotateCw, Send } from 'lucide-react';
+import type { UserMode } from '@shared/coachModes';
 import { formatINR } from '@shared/format';
 import type { ChatMessage, CoachSummaryContext, Language } from '@shared/types';
 import type { CopyDictionary } from '@src/lib/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { UserModeSelector } from './UserModeSelector';
 
 interface CoachViewProps {
   language: Language;
   onLanguageChange: (lang: Language) => void;
+  userMode: UserMode;
+  onUserModeChange: (mode: UserMode) => void;
   copy: CopyDictionary;
   summary: CoachSummaryContext;
   messages: ChatMessage[];
   isSending: boolean;
+  isCooldown?: boolean;
   error: string | null;
   onSendMessage: (text: string) => void;
+  onRetryLast?: () => void;
+  onCancelPending?: () => void;
   onClearChat: () => void;
 }
 
@@ -84,25 +91,37 @@ function FormattedReply({ text }: { text: string }) {
 export function CoachView({
   language,
   onLanguageChange,
+  userMode,
+  onUserModeChange,
   copy,
   summary,
   messages,
   isSending,
+  isCooldown = false,
   error,
   onSendMessage,
+  onRetryLast,
+  onCancelPending,
   onClearChat,
 }: CoachViewProps) {
   const [draft, setDraft] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const actionsDisabled = isSending || isCooldown;
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages.length, isSending]);
 
+  useEffect(() => {
+    return () => {
+      onCancelPending?.();
+    };
+  }, [onCancelPending]);
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmed = draft.trim();
-    if (!trimmed || isSending) return;
+    if (!trimmed || actionsDisabled) return;
     setDraft('');
     onSendMessage(trimmed);
   }
@@ -139,20 +158,31 @@ export function CoachView({
           </div>
         </div>
 
+        <div className="border-b border-slate-200 bg-slate-50/50 px-5 py-3 sm:px-6">
+          <UserModeSelector
+            label={copy.coach.userModeLabel}
+            value={userMode}
+            labels={copy.coach.userModes}
+            onChange={onUserModeChange}
+          />
+        </div>
+
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-6 sm:px-6">
           {messages.length === 0 ? (
             <div className="space-y-4">
-              <p className="text-sm text-slate-600">{copy.coach.subtitle}</p>
+              <p className="text-sm leading-relaxed text-slate-600">{copy.coach.subtitle}</p>
               <div>
-                <p className="text-xs font-medium text-slate-500">{copy.coach.starterLabel}</p>
+                <p className="text-xs font-medium leading-relaxed text-slate-500">
+                  {copy.coach.starterLabel}
+                </p>
                 <div className="mt-2.5 flex flex-wrap gap-2">
                   {copy.coach.starters.map((prompt) => (
                     <button
                       key={prompt}
                       type="button"
-                      disabled={isSending}
+                      disabled={actionsDisabled}
                       onClick={() => onSendMessage(prompt)}
-                      className="min-h-[40px] rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-left text-sm text-slate-800 transition-colors hover:border-teal-700 hover:bg-teal-50/40 hover:text-teal-900 disabled:opacity-50"
+                      className="min-h-[40px] rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-left text-sm leading-relaxed text-slate-800 transition-colors hover:border-teal-700 hover:bg-teal-50/40 hover:text-teal-900 disabled:opacity-50"
                     >
                       {prompt}
                     </button>
@@ -188,10 +218,23 @@ export function CoachView({
           {error ? (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm leading-relaxed text-red-800"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
-              <span>{error}</span>
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+              {onRetryLast ? (
+                <button
+                  type="button"
+                  disabled={actionsDisabled}
+                  onClick={onRetryLast}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-red-200 bg-white px-3 py-1 text-xs font-semibold leading-relaxed text-red-800 whitespace-nowrap transition-colors hover:bg-red-100 disabled:opacity-50"
+                >
+                  <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{copy.coach.retry}</span>
+                </button>
+              ) : null}
             </div>
           ) : null}
 
@@ -200,7 +243,7 @@ export function CoachView({
 
         <form
           onSubmit={handleSubmit}
-          className="flex items-center gap-2 border-t border-slate-200 bg-slate-50/70 p-3 sm:px-5 sm:py-4"
+          className="flex items-center gap-2 border-t border-slate-200 bg-slate-50/70 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-4"
         >
           <input
             type="text"
@@ -210,12 +253,12 @@ export function CoachView({
             aria-label={copy.coach.inputPlaceholder}
             disabled={isSending}
             maxLength={1200}
-            className="min-h-[44px] flex-1 rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none disabled:bg-slate-100"
+            className="min-h-[44px] flex-1 rounded-lg border border-slate-300 bg-white px-3.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none disabled:bg-slate-100"
           />
           <button
             type="submit"
-            disabled={isSending || !draft.trim()}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 text-sm font-medium text-white whitespace-nowrap shrink-0 transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={actionsDisabled || !draft.trim()}
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 text-sm font-medium leading-relaxed text-white whitespace-nowrap shrink-0 transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Send className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">{copy.coach.send}</span>
@@ -232,6 +275,12 @@ export function CoachView({
         <p className="mt-1.5 text-xs leading-relaxed text-slate-500">{copy.coach.sharedNote}</p>
 
         <dl className="mt-4 divide-y divide-slate-100 text-sm">
+          <div className="flex justify-between gap-3 py-2.5">
+            <dt className="text-slate-600">{copy.coach.sharedItems.userMode}</dt>
+            <dd className="text-right font-medium text-slate-900">
+              {copy.coach.userModes[userMode]}
+            </dd>
+          </div>
           <div className="flex justify-between gap-3 py-2.5">
             <dt className="text-slate-600">{copy.coach.sharedItems.income}</dt>
             <dd className="font-mono text-slate-900 tabular-nums">

@@ -26,7 +26,7 @@ export function LanguageSwitcher({
             type="button"
             onClick={() => onChange(opt.id)}
             aria-pressed={active}
-            className={`min-h-[36px] rounded-md px-3 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
+            className={`min-h-[36px] rounded-md px-3 py-1 text-sm font-medium leading-relaxed whitespace-nowrap shrink-0 transition-colors ${
               active
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'

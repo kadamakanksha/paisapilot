@@ -1,3 +1,4 @@
+import type { UserMode } from '@shared/coachModes';
 import type { ApiErrorCode, CategoryId, GoalVerdict, Language, LeakSeverity } from '@shared/types';
 
 export interface CopyDictionary {
@@ -13,6 +14,7 @@ export interface CopyDictionary {
     uploadPdf: string;
     newPdf: string;
     clearData: string;
+    clearSession: string;
   };
   landing: {
     headline: string;
@@ -230,9 +232,12 @@ export interface CopyDictionary {
     inputPlaceholder: string;
     send: string;
     thinking: string;
+    userModeLabel: string;
+    userModes: Record<UserMode, string>;
     sharedTitle: string;
     sharedNote: string;
     sharedItems: {
+      userMode: string;
       income: string;
       spending: string;
       sips: string;
@@ -242,6 +247,12 @@ export interface CopyDictionary {
       activeGoal: string;
     };
     clearChat: string;
+    retry: string;
+  };
+  errorBoundary: {
+    title: string;
+    description: string;
+    reload: string;
   };
   categories: Record<CategoryId, string>;
   errors: Record<ApiErrorCode, string> & {
@@ -271,6 +282,7 @@ export const COPY: Record<Language, CopyDictionary> = {
       uploadPdf: 'Upload PDF',
       newPdf: 'New PDF',
       clearData: 'Clear data',
+      clearSession: 'Clear session',
     },
     landing: {
       headline: 'See where your salary really goes.',
@@ -278,7 +290,7 @@ export const COPY: Record<Language, CopyDictionary> = {
         'Upload your bank or UPI statement PDF. PaisaPilot counts SIPs as savings, spots food delivery and subscription leaks, checks every total in code, and explains it in simple English, Hindi, or Marathi.',
       stepsLine: '1. Upload PDF  ·  2. Check totals and leaks  ·  3. Plan a goal and ask the coach',
       dropTitle: 'Drop your bank or UPI PDF here',
-      dropSubtitle: 'PDF only · Up to 15 MB · Unlock password-protected files first',
+      dropSubtitle: 'PDF only · Up to 10 MB · Unlock password-protected files first',
       chooseFile: 'Choose PDF file',
       demoMode: 'Demo mode (saved sample data)',
       demoModeNote: 'Opens a fictional 3-month statement instantly — no AI call needed.',
@@ -539,9 +551,18 @@ export const COPY: Record<Language, CopyDictionary> = {
       inputPlaceholder: 'Ask about your spending, leaks, or goal...',
       send: 'Send',
       thinking: 'Thinking...',
+      userModeLabel: 'Who is this for?',
+      userModes: {
+        single_salaried: 'Single salaried',
+        couple: 'Couple',
+        family: 'Family',
+        freelancer: 'Freelancer',
+        business: 'Business',
+      },
       sharedTitle: 'Shared with coach',
       sharedNote: 'Only these totals are sent — never your raw PDF, account number, or full transaction lines.',
       sharedItems: {
+        userMode: 'Mode',
         income: 'Money in',
         spending: 'Spending',
         sips: 'SIPs',
@@ -551,6 +572,12 @@ export const COPY: Record<Language, CopyDictionary> = {
         activeGoal: 'Goal plan',
       },
       clearChat: 'Clear chat',
+      retry: 'Retry',
+    },
+    errorBoundary: {
+      title: 'This view ran into a problem',
+      description: 'Your data stays in memory only. Reload this view to keep going.',
+      reload: 'Reload view',
     },
     categories: {
       income: 'Salary & Income',
@@ -592,7 +619,7 @@ export const COPY: Record<Language, CopyDictionary> = {
       pdf_invalid_file:
         'This file does not look like a valid PDF. Please upload a real bank or UPI statement PDF.',
       pdf_empty_file: 'This PDF file is empty. Please choose a valid statement PDF.',
-      pdf_too_large: 'This file is over 15 MB. Please upload a smaller PDF statement.',
+      pdf_too_large: 'This file is over 10 MB. Please upload a smaller PDF statement.',
       coach_empty_reply: 'PaisaPilot Coach returned an empty reply. Please try asking again.',
       network_error: 'Could not reach the server. Please check your connection and try again.',
       invalid_request: 'We could not process that request. Please try again.',
@@ -618,6 +645,7 @@ export const COPY: Record<Language, CopyDictionary> = {
       uploadPdf: 'PDF अपलोड करें',
       newPdf: 'नया PDF',
       clearData: 'डेटा हटाएँ',
+      clearSession: 'सत्र साफ़ करें',
     },
     landing: {
       headline: 'जानें आपकी सैलरी सच में कहाँ जा रही है।',
@@ -625,7 +653,7 @@ export const COPY: Record<Language, CopyDictionary> = {
         'अपना बैंक या UPI स्टेटमेंट PDF अपलोड करें। PaisaPilot SIP को बचत मानता है, फूड डिलीवरी और सब्सक्रिप्शन खर्च पकड़ता है, हर जोड़ कोड में जाँचता है, और सरल अंग्रेज़ी, हिन्दी या मराठी में समझाता है।',
       stepsLine: '1. PDF अपलोड करें  ·  2. हिसाब और खर्च देखें  ·  3. गोल बनाएँ और कोच से पूछें',
       dropTitle: 'बैंक या UPI का PDF यहाँ डालें',
-      dropSubtitle: 'सिर्फ़ PDF · अधिकतम 15 MB · पासवर्ड वाली फाइल पहले अनलॉक करें',
+      dropSubtitle: 'सिर्फ़ PDF · अधिकतम 10 MB · पासवर्ड वाली फाइल पहले अनलॉक करें',
       chooseFile: 'PDF फाइल चुनें',
       demoMode: 'डेमो मोड (सेव किया सैंपल डेटा)',
       demoModeNote: '3 महीने का काल्पनिक स्टेटमेंट तुरंत खोलता है — बिना AI कॉल के।',
@@ -885,9 +913,18 @@ export const COPY: Record<Language, CopyDictionary> = {
       inputPlaceholder: 'खर्च, फूड डिलीवरी, SIP या गोल के बारे में पूछें...',
       send: 'भेजें',
       thinking: 'सोच रहा हूँ...',
+      userModeLabel: 'यह किसके लिए है?',
+      userModes: {
+        single_salaried: 'अकेले नौकरीपेशा',
+        couple: 'कपल',
+        family: 'परिवार',
+        freelancer: 'फ़्रीलांसर',
+        business: 'बिज़नेस',
+      },
       sharedTitle: 'कोच को भेजे गए नंबर',
       sharedNote: 'सिर्फ़ ये कुल आँकड़े भेजे जाते हैं — आपका PDF, अकाउंट नंबर या पूरी लाइनें कभी नहीं।',
       sharedItems: {
+        userMode: 'मोड',
         income: 'पैसा आया',
         spending: 'खर्च',
         sips: 'SIP',
@@ -897,6 +934,12 @@ export const COPY: Record<Language, CopyDictionary> = {
         activeGoal: 'गोल प्लान',
       },
       clearChat: 'चैट साफ़ करें',
+      retry: 'फिर से कोशिश करें',
+    },
+    errorBoundary: {
+      title: 'इस पेज को दिखाने में दिक्कत आई',
+      description: 'आपका डेटा सिर्फ़ इसी पेज की मेमोरी में है। जारी रखने के लिए यह व्यू फिर से लोड करें।',
+      reload: 'व्यू फिर से लोड करें',
     },
     categories: {
       income: 'सैलरी और आमदनी',
@@ -938,7 +981,7 @@ export const COPY: Record<Language, CopyDictionary> = {
       pdf_invalid_file:
         'यह फाइल सही PDF नहीं लग रही। कृपया असली बैंक या UPI स्टेटमेंट PDF अपलोड करें।',
       pdf_empty_file: 'यह PDF फाइल खाली है। कृपया सही स्टेटमेंट PDF चुनें।',
-      pdf_too_large: 'फाइल 15 MB से बड़ी है। कृपया छोटा PDF अपलोड करें।',
+      pdf_too_large: 'फाइल 10 MB से बड़ी है। कृपया छोटा PDF अपलोड करें।',
       coach_empty_reply: 'PaisaPilot कोच से खाली जवाब आया। कृपया अपना सवाल दोबारा पूछें।',
       network_error: 'सर्वर से संपर्क नहीं हो सका। कृपया अपना इंटरनेट जाँचें और फिर कोशिश करें।',
       invalid_request: 'यह अनुरोध पूरा नहीं हो सका। कृपया फिर कोशिश करें।',
@@ -963,6 +1006,7 @@ export const COPY: Record<Language, CopyDictionary> = {
       uploadPdf: 'PDF अपलोड करा',
       newPdf: 'नवीन PDF',
       clearData: 'डेटा काढा',
+      clearSession: 'सत्र साफ करा',
     },
     landing: {
       headline: 'तुमचा पगार नेमका कुठे जातो ते पहा.',
@@ -970,7 +1014,7 @@ export const COPY: Record<Language, CopyDictionary> = {
         'तुमचे बँक किंवा UPI स्टेटमेंट PDF अपलोड करा. PaisaPilot SIP ला बचत मानतो, फूड डिलिव्हरी आणि सबस्क्रिप्शन खर्च शोधतो, सर्व बेरीज कोडमध्ये तपासतो आणि सोप्या इंग्रजी, हिंदी किंवा मराठीत समजावतो.',
       stepsLine: '1. PDF अपलोड करा  ·  2. हिशोब आणि खर्च पहा  ·  3. ध्येय ठरवा आणि कोचला विचारा',
       dropTitle: 'बँक किंवा UPI चे PDF येथे टाका',
-      dropSubtitle: 'फक्त PDF · कमाल 15 MB · पासवर्ड असलेली फाईल आधी अनलॉक करा',
+      dropSubtitle: 'फक्त PDF · कमाल 10 MB · पासवर्ड असलेली फाईल आधी अनलॉक करा',
       chooseFile: 'PDF फाईल निवडा',
       demoMode: 'डेमो मोड (जतन केलेला नमुना डेटा)',
       demoModeNote: '3 महिन्यांचे काल्पनिक स्टेटमेंट लगेच उघडते — AI कॉलशिवाय.',
@@ -1230,9 +1274,18 @@ export const COPY: Record<Language, CopyDictionary> = {
       inputPlaceholder: 'खर्च, फूड डिलिव्हरी, SIP किंवा ध्येयाबद्दल विचारा...',
       send: 'पाठवा',
       thinking: 'विचार करत आहे...',
+      userModeLabel: 'हे कोणासाठी आहे?',
+      userModes: {
+        single_salaried: 'एकटे नोकरदार',
+        couple: 'जोडपे',
+        family: 'कुटुंब',
+        freelancer: 'फ्रीलांसर',
+        business: 'व्यवसाय',
+      },
       sharedTitle: 'कोचसोबत शेअर केलेले आकडे',
       sharedNote: 'फक्त ही एकूण माहिती पाठवली जाते — तुमचे PDF, खाते क्रमांक किंवा पूर्ण ओळी कधीच नाहीत.',
       sharedItems: {
+        userMode: 'मोड',
         income: 'पैसे आले',
         spending: 'खर्च',
         sips: 'SIP',
@@ -1242,6 +1295,12 @@ export const COPY: Record<Language, CopyDictionary> = {
         activeGoal: 'गोल प्लॅन',
       },
       clearChat: 'चॅट साफ करा',
+      retry: 'पुन्हा प्रयत्न करा',
+    },
+    errorBoundary: {
+      title: 'हे पान दाखवताना अडचण आली',
+      description: 'तुमचा डेटा फक्त मेमरीत आहे. पुढे जाण्यासाठी हे व्ह्यू पुन्हा लोड करा.',
+      reload: 'व्ह्यू पुन्हा लोड करा',
     },
     categories: {
       income: 'पगार आणि उत्पन्न',
@@ -1283,7 +1342,7 @@ export const COPY: Record<Language, CopyDictionary> = {
       pdf_invalid_file:
         'ही फाईल वैध PDF वाटत नाही. कृपया खरे बँक किंवा UPI स्टेटमेंट PDF अपलोड करा.',
       pdf_empty_file: 'ही PDF फाईल रिकामी आहे. कृपया वैध स्टेटमेंट PDF निवडा.',
-      pdf_too_large: 'फाईल 15 MB पेक्षा मोठी आहे. कृपया छोटे PDF अपलोड करा.',
+      pdf_too_large: 'फाईल 10 MB पेक्षा मोठी आहे. कृपया छोटे PDF अपलोड करा.',
       coach_empty_reply: 'PaisaPilot कोचकडून रिकामा प्रतिसाद आला. कृपया प्रश्न पुन्हा विचारा.',
       network_error: 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया तुमचे इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.',
       invalid_request: 'ही विनंती पूर्ण करता आली नाही. कृपया पुन्हा प्रयत्न करा.',

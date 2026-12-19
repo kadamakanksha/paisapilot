@@ -2,6 +2,7 @@ import { useState, type DragEvent } from 'react';
 import { AlertCircle, FileText, Loader2, Lock, PlayCircle, RotateCw, Upload } from 'lucide-react';
 import type { Language } from '@shared/types';
 import type { CopyDictionary } from '@src/lib/i18n';
+import { validatePdfUpload, type UploadPrecheckErrorCode } from '@src/lib/upload-check';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface UploadScreenProps {
@@ -32,6 +33,14 @@ export function UploadScreen({
   onClearError,
 }: UploadScreenProps) {
   const [isDragging, setIsDragging] = useState(false);
+  const [precheckErrorCode, setPrecheckErrorCode] = useState<UploadPrecheckErrorCode | null>(null);
+
+  const displayedError = error ?? (precheckErrorCode ? copy.errors[precheckErrorCode] : null);
+
+  function handleClearDisplayedError() {
+    setPrecheckErrorCode(null);
+    onClearError();
+  }
 
   function handleDragOver(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
@@ -43,14 +52,19 @@ export function UploadScreen({
     setIsDragging(false);
   }
 
-  function handleDrop(e: DragEvent<HTMLDivElement>) {
+  async function handleDrop(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
     setIsDragging(false);
     if (isLoading) return;
     const file = e.dataTransfer.files?.[0];
-    if (file) {
-      onFileSelected(file);
+    if (!file) return;
+    setPrecheckErrorCode(null);
+    const check = await validatePdfUpload(file);
+    if (!check.ok) {
+      setPrecheckErrorCode(check.code);
+      return;
     }
+    onFileSelected(file);
   }
 
   return (
@@ -78,7 +92,7 @@ export function UploadScreen({
           <div
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
+            onDrop={(e) => void handleDrop(e)}
             className={`flex min-h-[320px] flex-1 flex-col items-center justify-center rounded-xl border bg-white p-8 text-center transition-colors ${
               isDragging
                 ? 'border-teal-700 bg-teal-50/40'
@@ -98,15 +112,17 @@ export function UploadScreen({
                   <li>{copy.landing.readingStep3}</li>
                 </ul>
               </div>
-            ) : error ? (
+            ) : displayedError ? (
               <div className="flex w-full max-w-sm flex-col items-center" role="alert">
                 <AlertCircle className="h-9 w-9 text-red-700" aria-hidden="true" />
-                <p className="mt-3 text-sm leading-relaxed font-medium text-red-800">{error}</p>
-                {onRetry ? (
+                <p className="mt-3 text-sm leading-relaxed font-medium text-red-800">
+                  {displayedError}
+                </p>
+                {onRetry && !precheckErrorCode ? (
                   <button
                     type="button"
                     onClick={onRetry}
-                    className="mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 text-sm font-medium text-white whitespace-nowrap transition-colors hover:bg-teal-800"
+                    className="mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 text-sm font-medium leading-relaxed text-white whitespace-nowrap transition-colors hover:bg-teal-800"
                   >
                     <RotateCw className="h-4 w-4" aria-hidden="true" />
                     {copy.landing.tryAgain}
@@ -115,13 +131,13 @@ export function UploadScreen({
                 <button
                   type="button"
                   onClick={() => {
-                    onClearError();
+                    handleClearDisplayedError();
                     onPickFileClick();
                   }}
                   className={
-                    onRetry
-                      ? 'mt-2.5 inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 whitespace-nowrap transition-colors hover:bg-slate-50 hover:text-slate-900'
-                      : 'mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 text-sm font-medium text-white whitespace-nowrap transition-colors hover:bg-teal-800'
+                    onRetry && !precheckErrorCode
+                      ? 'mt-2.5 inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium leading-relaxed text-slate-700 whitespace-nowrap transition-colors hover:bg-slate-50 hover:text-slate-900'
+                      : 'mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 text-sm font-medium leading-relaxed text-white whitespace-nowrap transition-colors hover:bg-teal-800'
                   }
                 >
                   <Upload className="h-4 w-4" aria-hidden="true" />
@@ -129,8 +145,8 @@ export function UploadScreen({
                 </button>
                 <button
                   type="button"
-                  onClick={onClearError}
-                  className="mt-2 min-h-[40px] px-3 text-sm font-medium text-slate-600 underline decoration-slate-400 underline-offset-4 transition-colors hover:text-slate-900"
+                  onClick={handleClearDisplayedError}
+                  className="mt-2 min-h-[40px] px-3 text-sm font-medium leading-relaxed text-slate-600 underline decoration-slate-400 underline-offset-4 transition-colors hover:text-slate-900"
                 >
                   {copy.landing.backToUpload}
                 </button>

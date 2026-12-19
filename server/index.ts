@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { analyzeStatement } from '../shared/analyze.js';
+import { DEFAULT_USER_MODE, isValidUserMode } from '../shared/coachModes.js';
 import type { ApiErrorCode, ChatMessage, CoachSummaryContext, Language } from '../shared/types.js';
 import {
   FREE_TIER_FLASH_LITE_MODEL,
@@ -377,13 +378,40 @@ export function createApiHandler(
           return true;
         }
 
-        const languageRaw = typeof parsed.language === 'string' ? parsed.language.trim() : 'en';
-        language = ALLOWED_LANGUAGES.has(languageRaw as Language)
-          ? (languageRaw as Language)
-          : 'en';
+        if (parsed.language !== undefined) {
+          if (typeof parsed.language !== 'string') {
+            sendCoachError(400, 'invalid_request', 'Invalid language. Must be en, hi, or mr.');
+            return true;
+          }
+          const normalizedLang = parsed.language.trim() as Language;
+          if (!ALLOWED_LANGUAGES.has(normalizedLang)) {
+            sendCoachError(400, 'invalid_request', 'Invalid language. Must be en, hi, or mr.');
+            return true;
+          }
+          language = normalizedLang;
+        } else {
+          language = 'en';
+        }
 
-        if (!isValidCoachSummary(parsed.summary)) {
-          sendCoachError(400, 'invalid_request', 'Missing statement summary.');
+        let userMode = DEFAULT_USER_MODE;
+        if (parsed.userMode !== undefined) {
+          if (!isValidUserMode(parsed.userMode)) {
+            sendCoachError(
+              400,
+              'invalid_request',
+              'Invalid userMode. Must be one of: single_salaried, couple, family, freelancer, business.'
+            );
+            return true;
+          }
+          userMode = parsed.userMode;
+        }
+
+        if (
+          !isValidCoachSummary(parsed.summary) ||
+          Object.keys(parsed.summary.totals).length === 0 ||
+          Object.keys(parsed.summary.reconciliation).length === 0
+        ) {
+          sendCoachError(400, 'invalid_request', 'Missing or empty statement summary.');
           return true;
         }
 
@@ -409,6 +437,7 @@ export function createApiHandler(
         const reply = await generateCoachReply({
           summary: parsed.summary,
           language,
+          userMode,
           history,
           message,
           apiKey,

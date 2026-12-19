@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -12,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { analyzeStatement, buildCoachSummary, calculateGoalPlan } from '@shared/analyze';
+import { DEFAULT_USER_MODE, type UserMode } from '@shared/coachModes';
 import { formatINR } from '@shared/format';
 import type {
   ApiErrorCode,
@@ -24,6 +25,7 @@ import type {
   StatementAnalysis,
 } from '@shared/types';
 import { CoachView } from '@src/components/CoachView';
+import { ErrorBoundary } from '@src/components/ErrorBoundary';
 import { GoalPlanView } from '@src/components/GoalPlanView';
 import { LanguageSwitcher } from '@src/components/LanguageSwitcher';
 import { LeaksView } from '@src/components/LeaksView';
@@ -33,10 +35,18 @@ import { UploadScreen } from '@src/components/UploadScreen';
 import { createDemoStatement } from '@src/lib/demo-statement';
 import { COPY } from '@src/lib/i18n';
 import { createSampleStatementFile } from '@src/lib/sample-pdf';
+import { validatePdfUpload } from '@src/lib/upload-check';
 
 type ActiveTab = 'overview' | 'leaks' | 'transactions' | 'plan' | 'coach';
 
-const MAX_PDF_BYTES = 15 * 1024 * 1024;
+const COACH_TIMEOUT_MS = 25000;
+const COACH_COOLDOWN_MS = 2000;
+const DEFAULT_GOAL_INPUT: GoalInput = {
+  goalName: 'Emergency fund',
+  goalAmount: 50000,
+  months: 10,
+  monthlyIncomeOverride: null,
+};
 const TRANSIENT_UPLOAD_ERRORS: ReadonlySet<ApiErrorCode> = new Set([
   'service_unavailable',
   'timeout',
@@ -48,6 +58,10 @@ const TRANSIENT_UPLOAD_ERRORS: ReadonlySet<ApiErrorCode> = new Set([
 export default function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastFailedUploadRef = useRef<{ file: File; isSample: boolean } | null>(null);
+  const coachAbortRef = useRef<AbortController | null>(null);
+  const coachRequestSeqRef = useRef(0);
+  const lastCoachQuestionRef = useRef<{ text: string; isRetry: boolean } | null>(null);
+  const coachCooldownTimerRef = useRef<number | null>(null);
 
   const [language, setLanguage] = useState<Language>('en');
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -62,16 +76,31 @@ export default function App() {
   const [uploadErrorCode, setUploadErrorCode] = useState<ApiErrorCode | null>(null);
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryId | 'all'>('all');
-  const [goalInput, setGoalInput] = useState<GoalInput>({
-    goalName: 'Emergency fund',
-    goalAmount: 50000,
-    months: 10,
-    monthlyIncomeOverride: null,
-  });
+  const [goalInput, setGoalInput] = useState<GoalInput>(DEFAULT_GOAL_INPUT);
 
+  const [userMode, setUserMode] = useState<UserMode>(DEFAULT_USER_MODE);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [isChatSending, setIsChatSending] = useState(false);
+  const [isCoachCooldown, setIsCoachCooldown] = useState(false);
   const [chatErrorCode, setChatErrorCode] = useState<ApiErrorCode | null>(null);
+
+  const cancelPendingCoachRequest = useCallback(() => {
+    if (coachAbortRef.current) {
+      coachAbortRef.current.abort();
+      coachAbortRef.current = null;
+    }
+    coachRequestSeqRef.current += 1;
+    setIsChatSending(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cancelPendingCoachRequest();
+      if (coachCooldownTimerRef.current !== null) {
+        window.clearTimeout(coachCooldownTimerRef.current);
+      }
+    };
+  }, [cancelPendingCoachRequest]);
 
   const copy = COPY[language];
 
@@ -107,10 +136,22 @@ export default function App() {
   }
 
   function handleLanguageChange(nextLang: Language) {
+    if (nextLang !== language) {
+      cancelPendingCoachRequest();
+      setChatErrorCode(null);
+    }
     setLanguage(nextLang);
     if (typeof document !== 'undefined') {
       document.documentElement.lang = nextLang;
     }
+  }
+
+  function handleUserModeChange(nextMode: UserMode) {
+    if (nextMode !== userMode) {
+      cancelPendingCoachRequest();
+      setChatErrorCode(null);
+    }
+    setUserMode(nextMode);
   }
 
   function clearUploadError() {
@@ -119,14 +160,23 @@ export default function App() {
   }
 
   function clearAllData() {
+    cancelPendingCoachRequest();
+    if (coachCooldownTimerRef.current !== null) {
+      window.clearTimeout(coachCooldownTimerRef.current);
+      coachCooldownTimerRef.current = null;
+    }
     lastFailedUploadRef.current = null;
+    lastCoachQuestionRef.current = null;
     setExtracted(null);
     setOverrides({});
     setIsSample(false);
     setIsDemo(false);
     setUploadErrorCode(null);
     setCategoryFilter('all');
+    setGoalInput(DEFAULT_GOAL_INPUT);
+    setUserMode(DEFAULT_USER_MODE);
     setChatMessages([]);
+    setIsCoachCooldown(false);
     setChatErrorCode(null);
     setActiveTab('overview');
   }
@@ -155,20 +205,9 @@ export default function App() {
   async function processPdfFile(file: File, sampleFlag = false) {
     setUploadErrorCode(null);
 
-    const isPdfName = file.name.toLowerCase().endsWith('.pdf');
-    const isPdfMime = file.type === '' || file.type === 'application/pdf';
-    if (!isPdfName || !isPdfMime) {
-      setUploadErrorCode('pdf_invalid_type');
-      return;
-    }
-
-    if (file.size === 0) {
-      setUploadErrorCode('pdf_empty_file');
-      return;
-    }
-
-    if (file.size > MAX_PDF_BYTES) {
-      setUploadErrorCode('pdf_too_large');
+    const precheck = await validatePdfUpload(file);
+    if (!precheck.ok) {
+      setUploadErrorCode(precheck.code);
       return;
     }
 
@@ -267,17 +306,42 @@ export default function App() {
     setOverrides((prev) => ({ ...prev, [txId]: category }));
   }
 
-  async function sendCoachMessage(text: string) {
-    if (!coachSummary || isChatSending) return;
+  function startCoachCooldown() {
+    if (coachCooldownTimerRef.current !== null) {
+      window.clearTimeout(coachCooldownTimerRef.current);
+    }
+    setIsCoachCooldown(true);
+    coachCooldownTimerRef.current = window.setTimeout(() => {
+      setIsCoachCooldown(false);
+      coachCooldownTimerRef.current = null;
+    }, COACH_COOLDOWN_MS);
+  }
+
+  async function sendCoachMessage(text: string, options?: { isRetry?: boolean }) {
+    if (!coachSummary || isChatSending || isCoachCooldown) return;
     const trimmed = text.trim();
     if (!trimmed) return;
 
-    const priorHistory = chatMessages;
-    setChatMessages((prev) => [...prev, { role: 'user', text: trimmed }]);
+    const isRetry = options?.isRetry === true;
+    const priorHistory = isRetry ? chatMessages.slice(0, -1) : chatMessages;
+    if (!isRetry) {
+      setChatMessages((prev) => [...prev, { role: 'user', text: trimmed }]);
+    }
+
+    lastCoachQuestionRef.current = { text: trimmed, isRetry: true };
+    cancelPendingCoachRequest();
+
+    const controller = new AbortController();
+    coachAbortRef.current = controller;
+    const reqSeq = coachRequestSeqRef.current;
+
+    let timedOut = false;
     setChatErrorCode(null);
     setIsChatSending(true);
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 60000);
+    const timer = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, COACH_TIMEOUT_MS);
 
     try {
       const response = await fetch('api/coach', {
@@ -286,6 +350,7 @@ export default function App() {
         body: JSON.stringify({
           summary: coachSummary,
           language,
+          userMode,
           history: priorHistory.slice(-10),
           message: trimmed,
         }),
@@ -298,21 +363,40 @@ export default function App() {
         code?: string;
       } | null;
 
+      if (coachRequestSeqRef.current !== reqSeq) return;
+
       if (!response.ok || !data?.reply) {
         setChatErrorCode(resolveApiErrorCode(data?.code, response.status, 'upstream_error'));
         return;
       }
 
+      lastCoachQuestionRef.current = null;
       setChatMessages((prev) => [...prev, { role: 'assistant', text: data.reply! }]);
     } catch (err) {
+      if (coachRequestSeqRef.current !== reqSeq) return;
       if (err instanceof DOMException && err.name === 'AbortError') {
-        setChatErrorCode('timeout');
-      } else {
-        setChatErrorCode('network_error');
+        if (timedOut) {
+          setChatErrorCode('timeout');
+        }
+        return;
       }
+      setChatErrorCode('network_error');
     } finally {
       window.clearTimeout(timer);
-      setIsChatSending(false);
+      if (coachAbortRef.current === controller) {
+        coachAbortRef.current = null;
+      }
+      if (coachRequestSeqRef.current === reqSeq) {
+        setIsChatSending(false);
+        startCoachCooldown();
+      }
+    }
+  }
+
+  function handleRetryLastCoachMessage() {
+    const pending = lastCoachQuestionRef.current;
+    if (pending) {
+      void sendCoachMessage(pending.text, { isRetry: true });
     }
   }
 
@@ -403,12 +487,24 @@ export default function App() {
             )}
           </nav>
 
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            {analysis || chatMessages.length > 0 ? (
+              <button
+                type="button"
+                onClick={clearAllData}
+                aria-label={copy.nav.clearSession}
+                title={copy.nav.clearSession}
+                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium leading-relaxed text-slate-600 whitespace-nowrap shrink-0 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 sm:px-3"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">{copy.nav.clearSession}</span>
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={openFilePicker}
               disabled={isUploading}
-              className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 text-sm font-medium text-white whitespace-nowrap shrink-0 transition-colors hover:bg-teal-800 disabled:opacity-50"
+              className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 text-sm font-medium leading-relaxed text-white whitespace-nowrap shrink-0 transition-colors hover:bg-teal-800 disabled:opacity-50"
             >
               <Upload className="h-4 w-4" aria-hidden="true" />
               <span>{analysis ? copy.nav.newPdf : copy.nav.uploadPdf}</span>
@@ -417,7 +513,13 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`flex-1 ${analysis ? 'pb-24 md:pb-12' : ''}`}>
+      <main
+        className={`flex-1 ${
+          analysis
+            ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-12'
+            : 'pb-[env(safe-area-inset-bottom)]'
+        }`}
+      >
         {!analysis || !goalPlan || !coachSummary ? (
           <UploadScreen
             language={language}
@@ -521,58 +623,83 @@ export default function App() {
               </div>
             ) : null}
 
-            {isUploading ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
-                <p className="text-base font-semibold text-slate-900">
-                  {copy.landing.readingTitle}
-                </p>
-                <p className="mt-1 text-sm text-slate-500">{copy.landing.readingSubtitle}</p>
-              </div>
-            ) : activeTab === 'overview' ? (
-              <OverviewView
-                analysis={analysis}
-                copy={copy}
-                onOpenCategory={handleOpenCategory}
-                onOpenLeaks={() => setActiveTab('leaks')}
-                onOpenCoach={() => setActiveTab('coach')}
-              />
-            ) : activeTab === 'leaks' ? (
-              <LeaksView analysis={analysis} copy={copy} />
-            ) : activeTab === 'transactions' ? (
-              <TransactionsView
-                analysis={analysis}
-                copy={copy}
-                categoryFilter={categoryFilter}
-                onCategoryFilterChange={setCategoryFilter}
-                overrides={overrides}
-                onChangeCategory={handleChangeCategory}
-                onResetOverrides={() => setOverrides({})}
-              />
-            ) : activeTab === 'plan' ? (
-              <GoalPlanView
-                analysis={analysis}
-                copy={copy}
-                goalInput={goalInput}
-                goalPlan={goalPlan}
-                onChangeGoal={setGoalInput}
-                onAskCoach={handleAskFromAnywhere}
-              />
-            ) : (
-              <CoachView
-                language={language}
-                onLanguageChange={handleLanguageChange}
-                copy={copy}
-                summary={coachSummary}
-                messages={chatMessages}
-                isSending={isChatSending}
-                error={chatError}
-                onSendMessage={(text) => void sendCoachMessage(text)}
-                onClearChat={() => {
-                  setChatMessages([]);
-                  setChatErrorCode(null);
-                }}
-              />
-            )}
+            <ErrorBoundary
+              title={copy.errorBoundary.title}
+              description={copy.errorBoundary.description}
+              retryLabel={copy.errorBoundary.reload}
+              resetKey={activeTab}
+            >
+              {isUploading ? (
+                <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
+                  <p className="text-base font-semibold leading-relaxed text-slate-900">
+                    {copy.landing.readingTitle}
+                  </p>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-500">
+                    {copy.landing.readingSubtitle}
+                  </p>
+                </div>
+              ) : activeTab === 'overview' ? (
+                <OverviewView
+                  analysis={analysis}
+                  copy={copy}
+                  onOpenCategory={handleOpenCategory}
+                  onOpenLeaks={() => setActiveTab('leaks')}
+                  onOpenCoach={() => setActiveTab('coach')}
+                />
+              ) : activeTab === 'leaks' ? (
+                <LeaksView analysis={analysis} copy={copy} />
+              ) : activeTab === 'transactions' ? (
+                <TransactionsView
+                  analysis={analysis}
+                  copy={copy}
+                  categoryFilter={categoryFilter}
+                  onCategoryFilterChange={setCategoryFilter}
+                  overrides={overrides}
+                  onChangeCategory={handleChangeCategory}
+                  onResetOverrides={() => setOverrides({})}
+                />
+              ) : activeTab === 'plan' ? (
+                <GoalPlanView
+                  analysis={analysis}
+                  copy={copy}
+                  goalInput={goalInput}
+                  goalPlan={goalPlan}
+                  onChangeGoal={setGoalInput}
+                  onAskCoach={handleAskFromAnywhere}
+                />
+              ) : (
+                <ErrorBoundary
+                  title={copy.errorBoundary.title}
+                  description={copy.errorBoundary.description}
+                  retryLabel={copy.errorBoundary.reload}
+                  resetKey={`${userMode}-${language}`}
+                >
+                  <CoachView
+                    language={language}
+                    onLanguageChange={handleLanguageChange}
+                    userMode={userMode}
+                    onUserModeChange={handleUserModeChange}
+                    copy={copy}
+                    summary={coachSummary}
+                    messages={chatMessages}
+                    isSending={isChatSending}
+                    isCooldown={isCoachCooldown}
+                    error={chatError}
+                    onSendMessage={(text) => void sendCoachMessage(text)}
+                    onRetryLast={
+                      lastCoachQuestionRef.current ? handleRetryLastCoachMessage : undefined
+                    }
+                    onCancelPending={cancelPendingCoachRequest}
+                    onClearChat={() => {
+                      cancelPendingCoachRequest();
+                      lastCoachQuestionRef.current = null;
+                      setChatMessages([]);
+                      setChatErrorCode(null);
+                    }}
+                  />
+                </ErrorBoundary>
+              )}
+            </ErrorBoundary>
           </div>
         )}
       </main>
@@ -581,7 +708,7 @@ export default function App() {
       {analysis ? (
         <nav
           aria-label="Mobile navigation"
-          className="pb-safe fixed right-0 bottom-0 left-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-xs md:hidden"
+          className="pb-[env(safe-area-inset-bottom)] fixed right-0 bottom-0 left-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-xs md:hidden"
         >
           <div className="grid h-[56px] grid-cols-5">
             {tabs.map((tab) => {

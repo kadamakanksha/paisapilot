@@ -8,7 +8,9 @@ import type {
   ExtractedTransaction,
   Language,
 } from '../shared/types.js';
+import { DEFAULT_USER_MODE, type UserMode } from '../shared/coachModes.js';
 import { FREE_TIER_FLASH_LITE_MODEL, FREE_TIER_FLASH_MODEL } from './config.js';
+import { buildCoachSystemPrompt } from './coachPrompt.js';
 
 export type FreeTierModel = typeof FREE_TIER_FLASH_MODEL | typeof FREE_TIER_FLASH_LITE_MODEL;
 
@@ -833,29 +835,6 @@ export async function extractStatementFromPdf(
   }
 }
 
-const LANGUAGE_INSTRUCTIONS: Record<Language, string> = {
-  en: 'Reply in clear, warm, simple everyday English suitable for a first-time earner in India. Avoid heavy banking jargon.',
-  hi: 'Reply in clear, warm, natural everyday Hindi written in Devanagari script (हिन्दी). Keep words simple and friendly — avoid overly formal Sanskritised Hindi. You may keep familiar words like SIP, UPI, and ₹ amounts as usual.',
-  mr: 'Reply in clear, warm, natural everyday Marathi written in Devanagari script (मराठी). Keep words simple and friendly — avoid overly formal bookish Marathi. You may keep familiar words like SIP, UPI, and ₹ amounts as usual.',
-};
-
-function buildCoachSystemInstruction(language: Language): string {
-  return `You are PaisaPilot, a calm, friendly AI financial coach for first-time earners in India.
-
-Language:
-- ${LANGUAGE_INSTRUCTIONS[language]}
-
-Strict rules:
-1. Ground every single number in the pre-calculated JSON summary provided by the user. NEVER invent amounts, dates, merchants, or totals that are not in the summary.
-2. Format all Indian rupee amounts using ₹ and Indian commas (for example: ₹1,250 or ₹1,20,000).
-3. Treat SIPs as savings, never as wasteful spending. Congratulate the user warmly if they are doing SIPs.
-4. NEVER recommend specific investment products. Do NOT name or endorse any specific mutual fund scheme, stock, ETF, company, AMC, cryptocurrency, trading/investing app, broker, or insurance plan (for example, never tell the user to buy a particular fund or stock). If asked where to invest or which fund/stock to pick, politely explain that you do not recommend specific investment products, share general educational principles (such as keeping an emergency buffer first, matching time horizon and comfort with risk, and keeping costs low), and suggest speaking with a SEBI-registered investment advisor for product selection.
-5. Be encouraging and practical — never scold or shame the user about food delivery or subscriptions.
-6. When mentioning subscriptions, state the monthly average first, followed by the period total and yearly estimate (for multi-month statements). Treat ATM cash withdrawals as cash, never as subscriptions.
-7. If the closing balance check shows a mismatch or unavailable balance, mention it gently when relevant so the user remembers to check the transaction list.
-8. Keep responses short, clear, and easy to read on a phone (about 80 to 160 words, short paragraphs or 3–4 short bullet points using "- ").`;
-}
-
 /**
  * Generate a stateless multilingual coach reply from aggregate-only summary data.
  * Uses `store: false` so chat history and summaries are never retained server-side.
@@ -863,12 +842,14 @@ Strict rules:
 export async function generateCoachReply(params: {
   summary: CoachSummaryContext;
   language: Language;
+  userMode?: UserMode;
   history: ChatMessage[];
   message: string;
   apiKey: string;
   requestId?: string;
 }): Promise<string> {
-  const { summary, language, history, message, apiKey, requestId } = params;
+  const { summary, language, userMode = DEFAULT_USER_MODE, history, message, apiKey, requestId } =
+    params;
 
   if (!apiKey) {
     throw new GeminiServiceError(
@@ -886,7 +867,7 @@ export async function generateCoachReply(params: {
 
   const promptParts = [
     'Here is the anonymised, pre-calculated summary of the user statement (no raw PDF or account numbers):',
-    JSON.stringify(summary),
+    JSON.stringify({ userMode, ...summary }),
   ];
 
   if (recentHistory) {
@@ -903,7 +884,7 @@ export async function generateCoachReply(params: {
           {
             model,
             store: false,
-            system_instruction: buildCoachSystemInstruction(language),
+            system_instruction: buildCoachSystemPrompt(language),
             ...(model === FREE_TIER_FLASH_MODEL
               ? { generation_config: { thinking_level: 'low' as const } }
               : {}),
